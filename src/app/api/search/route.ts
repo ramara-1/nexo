@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { readSession } from "@/lib/auth";
 import { blockedIds } from "@/lib/access";
-import { publicUser } from "@/lib/serialize";
+import { publicUser, serializeProject } from "@/lib/serialize";
 import { visiblePosts } from "@/lib/postsQuery";
 import { canSeeContent, followingIds } from "@/lib/access";
 import { like } from "@/lib/like";

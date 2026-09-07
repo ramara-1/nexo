@@ -35,6 +35,7 @@ export type FeedPost = {
   mediaUrl: string | null;
   mediaKind: string | null;
   fileName: string | null;
+  spaceCard: string | null;
   helpResolved: boolean;
   createdAt: string;
   author: PublicUser;
@@ -69,6 +70,7 @@ export function serializePost(
     mediaUrl: post.mediaUrl,
     mediaKind: post.mediaKind,
     fileName: post.fileName,
+    spaceCard: "spaceCard" in post && typeof post.spaceCard === "string" ? post.spaceCard : null,
     helpResolved: post.helpResolved,
     createdAt: post.createdAt.toISOString(),
     author: publicUser(post.author),
@@ -121,7 +123,7 @@ export function serializeSpace(
   extras: {
     isSelf: boolean;
     following: boolean;
-    stats: { ideas: number; helped: number; done: number };
+    stats: { ideas: number; helped: number; done: number; stars: number; followers: number; following: number };
   },
 ) {
   return {

@@ -15,6 +15,11 @@ export default async function LoginPage() {
       <div className="card mt-8 p-6">
         <h1 className="text-3xl font-semibold tracking-tight">Bem-vindo de volta</h1>
         <p className="mt-2 text-mute">Retome a ideia, o projeto, a ajuda.</p>
+        <p className="mt-3 text-sm text-mute">
+          Neste computador: <span className="text-cream">ramara@nexo.social</span> ou{" "}
+          <span className="text-cream">marina@nexo.social</span> · senha{" "}
+          <span className="text-cream">nexo123</span>
+        </p>
         <AuthForm mode="login" />
       </div>
       <p className="mt-6 text-sm text-mute">

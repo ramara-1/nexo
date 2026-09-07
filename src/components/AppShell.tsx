@@ -7,6 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { Logo } from "@/components/Logo";
 import { Onboarding } from "@/components/Onboarding";
 import { RightRail } from "@/components/RightRail";
+import { SpaceIcon } from "@/components/SpaceIcon";
 import type { PublicUser } from "@/lib/serialize";
 
 const primary = [
@@ -14,7 +15,6 @@ const primary = [
   { href: "/explorar", label: "Explorar", icon: "⌕" },
   { href: "/home?tab=projects", label: "Projetos", icon: "▦" },
   { href: "/home?tab=learning", label: "Aprendizados", icon: "▤" },
-  { href: "/home?tab=help", label: "Preciso de ajuda", icon: "!" },
   { href: "/home?tab=achievement", label: "Conquistas", icon: "✓" },
 ];
 
@@ -29,7 +29,7 @@ const dock = [
   { href: "/explorar", label: "Explorar", icon: "⌕" },
   { href: "/criar", label: "Criar", icon: "+" },
   { href: "/conversas", label: "Conversas", icon: "💬" },
-  { href: "/espaco", label: "Espaço", icon: "👤" },
+  { href: "/espaco", label: "Espaço", icon: "space" },
 ];
 
 export function AppShell({
@@ -123,6 +123,7 @@ export function AppShell({
                   active(link.href) ? "bg-brand-soft font-medium text-ember" : "text-mute hover:bg-white hover:text-cream"
                 }`}
               >
+                {link.href === "/espaco" ? <SpaceIcon className="h-4 w-4" /> : null}
                 {link.label}
               </Link>
             ))}
@@ -166,7 +167,9 @@ export function AppShell({
                   active(link.href) ? "text-ember" : "text-mute"
                 }`}
               >
-                <span className="text-lg leading-none">{link.icon}</span>
+                <span className="grid h-5 w-5 place-items-center text-lg leading-none">
+                  {link.icon === "space" ? <SpaceIcon className="h-5 w-5" /> : link.icon}
+                </span>
                 {link.label}
               </Link>
             ),

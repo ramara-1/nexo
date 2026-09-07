@@ -41,7 +41,7 @@ export type Visibility = (typeof VISIBILITY)[number]["id"];
 export const SPACE_FIELDS = [
   { id: "bio", label: "Biografia" },
   { id: "thinking", label: "O que estou pensando" },
-  { id: "doing", label: "O que estou fazendo" },
+  { id: "doing", label: "O que estou fazendo agora" },
   { id: "learning", label: "O que estou aprendendo" },
   { id: "projects", label: "Meus projetos" },
   { id: "achievements", label: "Minhas conquistas" },
@@ -57,7 +57,6 @@ export const FEED_TABS = [
   { id: "idea", label: "Ideias" },
   { id: "projects", label: "Projetos" },
   { id: "learning", label: "Aprendizados" },
-  { id: "help", label: "Preciso de ajuda" },
   { id: "achievement", label: "Conquistas" },
 ] as const;
 
@@ -71,6 +70,25 @@ export function isPostKind(value: string): value is PostKind {
 
 export function isVisibility(value: string): value is Visibility {
   return VISIBILITY.some((item) => item.id === value);
+}
+
+export const SPACE_CARDS = [
+  { id: "wheels", label: "Paixão por duas rodas" },
+  { id: "places", label: "Lugares que me inspiram" },
+  { id: "music", label: "Música que me conecta" },
+  { id: "now", label: "Meu momento de agora" },
+  { id: "friends", label: "Amigos que me fazem bem" },
+  { id: "ideas", label: "Ideias que ganham vida" },
+] as const;
+
+export type SpaceCardId = (typeof SPACE_CARDS)[number]["id"];
+
+export function isSpaceCard(value: string): value is SpaceCardId {
+  return SPACE_CARDS.some((item) => item.id === value);
+}
+
+export function spaceCardMeta(id: string) {
+  return SPACE_CARDS.find((item) => item.id === id) ?? null;
 }
 
 export function isReactionKind(value: string): value is ReactionKind {

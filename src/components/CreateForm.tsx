@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { POST_KINDS, PROJECT_STEPS, VISIBILITY, type PostKind } from "@/lib/catalog";
+import { CardPicker } from "@/components/CardPicker";
+import { MediaAttach } from "@/components/MediaAttach";
+import { addMediaToForm, readApiError } from "@/lib/clientUpload";
+import { mediaSizeError } from "@/lib/mediaKind";
+import { POST_KINDS, PROJECT_STEPS, VISIBILITY, type PostKind, type SpaceCardId } from "@/lib/catalog";
 import type { FeedPost } from "@/lib/serialize";
 
 type ProjectOption = { id: string; title: string; status: string };
@@ -18,6 +22,7 @@ export function CreateForm({
   const [location, setLocation] = useState("");
   const [visibility, setVisibility] = useState("public");
   const [file, setFile] = useState<File | null>(null);
+  const [spaceCard, setSpaceCard] = useState<SpaceCardId | "">("");
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [projectId, setProjectId] = useState("");
   const [projectTitle, setProjectTitle] = useState("");
@@ -47,17 +52,34 @@ export function CreateForm({
     } else if (projectId && projectStatus) {
       form.set("projectStatus", projectStatus);
     }
-    if (file) form.set("file", file);
+    if (spaceCard) form.set("spaceCard", spaceCard);
     try {
-      const res = await fetch("/api/posts", { method: "POST", body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (file) {
+        const tooBig = mediaSizeError(file);
+        if (tooBig) throw new Error(tooBig);
+        await addMediaToForm(form, file);
+      }
+      const res = await fetch("/api/posts", {
+        method: "POST",
+        body: form,
+        signal: AbortSignal.timeout(file ? 120000 : 20000),
+      });
+      const data = await readApiError(res);
       setBody("");
       setFile(null);
+      setSpaceCard("");
       setLocation("");
+      sessionStorage.setItem("nexo-star-jump", "1");
+      window.dispatchEvent(new Event("nexo:posted"));
       onCreated?.(data.post);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para publicar.");
+      setError(
+        err instanceof Error && err.name === "TimeoutError"
+          ? "O servidor demorou. Tente de novo."
+          : err instanceof Error
+            ? err.message
+            : "Não deu para publicar.",
+      );
     } finally {
       setBusy(false);
     }
@@ -165,24 +187,26 @@ export function CreateForm({
           placeholder="Local (opcional)"
           className="min-w-0 flex-1 rounded-full border border-line bg-ink px-3 py-2 text-sm text-cream outline-none"
         />
-        <label className="cursor-pointer rounded-full border border-line px-3 py-2 text-sm text-mute hover:text-cream">
-          Foto, vídeo ou arquivo
-          <input
-            type="file"
-            className="hidden"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-        </label>
       </div>
-      {file ? <p className="text-xs text-mute">{file.name}</p> : null}
+      <MediaAttach file={file} onChange={setFile} />
+      {file ? <CardPicker value={spaceCard} onChange={setSpaceCard} /> : null}
       {error ? <p className="text-sm text-ember">{error}</p> : null}
-      <button
-        type="submit"
-        disabled={busy || !body.trim()}
-        className="rounded-full bg-ember px-5 py-2.5 text-sm font-medium text-white disabled:opacity-40"
-      >
-        {busy ? "Publicando…" : "Compartilhar"}
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-mute">
+          {file && !spaceCard
+            ? "Escolha o card para a foto ou o vídeo."
+            : body.trim() || file
+              ? "Pronto para compartilhar."
+              : "Pode ser só foto ou só vídeo."}
+        </p>
+        <button
+          type="submit"
+          disabled={busy || (!body.trim() && !file) || (Boolean(file) && !spaceCard)}
+          className="rounded-full bg-ember px-5 py-2.5 text-sm font-medium text-white disabled:opacity-40"
+        >
+          {busy ? "Publicando…" : "Compartilhar"}
+        </button>
+      </div>
     </form>
   );
 }

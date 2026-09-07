@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
-import { readSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { publicUser } from "@/lib/serialize";
+import { liveUser } from "@/lib/sessionUser";
+import { starCounts } from "@/lib/stars";
 
 export async function GET() {
-  const session = await readSession();
-  if (!session) {
-    return NextResponse.json({ user: null }, { status: 401 });
-  }
-  const user = await prisma.user.findUnique({ where: { id: session.id } });
+  const user = await liveUser();
   if (!user) {
     return NextResponse.json({ user: null }, { status: 401 });
   }
-  return NextResponse.json({ user: publicUser(user) });
+  try {
+    const counts = await starCounts(user.id);
+    return NextResponse.json({ user: { ...user, stars: counts.stars } });
+  } catch {
+    return NextResponse.json({ user: { ...user, stars: 0 } });
+  }
 }

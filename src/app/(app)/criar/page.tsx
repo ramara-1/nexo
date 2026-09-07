@@ -21,7 +21,7 @@ function Inner() {
       <CreateForm
         key={kind}
         initialKind={kind}
-        onCreated={() => router.push("/home")}
+        onCreated={() => router.push("/home#fio")}
       />
     </main>
   );

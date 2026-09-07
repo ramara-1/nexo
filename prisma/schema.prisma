@@ -67,6 +67,7 @@ model Post {
   mediaUrl     String?
   mediaKind    String?
   fileName     String?
+  spaceCard    String?
   helpResolved Boolean  @default(false)
   createdAt    DateTime @default(now())
   authorId     String
@@ -81,6 +82,7 @@ model Post {
 
   @@index([createdAt])
   @@index([kind])
+  @@index([authorId, spaceCard])
 }
 
 model Reaction {
@@ -193,4 +195,13 @@ model Report {
   reporterId String
   targetId   String
   reporter   User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+}
+
+model Upload {
+  id        String   @id @default(cuid())
+  data      Bytes
+  mime      String
+  fileName  String
+  kind      String
+  createdAt DateTime @default(now())
 }

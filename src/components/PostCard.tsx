@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
-import { kindMeta, REACTIONS } from "@/lib/catalog";
+import { kindMeta, REACTIONS, spaceCardMeta } from "@/lib/catalog";
 import { badgeClass, progressOf } from "@/lib/progress";
 import { timeAgo } from "@/lib/time";
 import type { FeedPost } from "@/lib/serialize";
@@ -59,7 +59,9 @@ export function PostCard({
             </Link>
           ) : null}
           <Link href={`/post/${post.id}`} className="mt-2 block">
-            <p className="whitespace-pre-wrap text-[0.95rem] leading-7 text-cream/90">{post.body}</p>
+            {post.body.trim() ? (
+              <p className="whitespace-pre-wrap text-[0.95rem] leading-7 text-cream/90">{post.body}</p>
+            ) : null}
             {tags.length ? (
               <p className="mt-2 space-x-2 text-sm text-ember">
                 {tags.map((tag) => (
@@ -68,6 +70,9 @@ export function PostCard({
               </p>
             ) : null}
             {post.location ? <p className="mt-2 text-xs text-mute">📍 {post.location}</p> : null}
+            {post.spaceCard && spaceCardMeta(post.spaceCard) ? (
+              <p className="mt-2 text-xs text-ember">{spaceCardMeta(post.spaceCard)?.label}</p>
+            ) : null}
             {post.mediaKind === "image" && post.mediaUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={post.mediaUrl} alt="" className="mt-3 max-h-[360px] w-full rounded-2xl object-cover" />

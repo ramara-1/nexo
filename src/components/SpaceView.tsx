@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { PostCard } from "@/components/PostCard";
-import { SPACE_FIELDS, VISIBILITY, type SpaceField, type Visibility } from "@/lib/catalog";
+import { SPACE_CARDS, SPACE_FIELDS, VISIBILITY, type SpaceField, type Visibility } from "@/lib/catalog";
+import { formatStars } from "@/lib/stars";
 import type { FeedPost, PublicUser } from "@/lib/serialize";
 
 type Project = { id: string; title: string; status: string };
@@ -22,9 +23,11 @@ type Space = {
   isSelf: boolean;
   following: boolean;
   muted?: boolean;
-  stats: { ideas: number; helped: number; done: number };
+  stats: { ideas: number; helped: number; done: number; stars: number; followers: number; following: number };
   projects: Project[];
   visible: { projects: boolean; ideas: boolean; achievements: boolean };
+  followers?: PublicUser[];
+  followingPeople?: PublicUser[];
 };
 
 const statusLabel: Record<string, string> = {
@@ -39,20 +42,29 @@ export function SpaceView({ handle }: { handle: string }) {
   const [space, setSpace] = useState<Space | null>(null);
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [editing, setEditing] = useState(false);
+  const [agora, setAgora] = useState("");
+  const [savingAgora, setSavingAgora] = useState(false);
   const [error, setError] = useState("");
 
   function load() {
-    Promise.all([
-      fetch(`/api/users/${handle}`).then((res) => res.json()),
-      fetch(`/api/posts?handle=${handle}`).then((res) => res.json()),
-    ]).then(([userData, postData]) => {
-      if (userData.error) {
-        setError(userData.error);
-        return;
-      }
-      setSpace(userData);
-      setPosts(postData.posts ?? []);
-    });
+    setError("");
+    fetch(`/api/users/${handle}`, { signal: AbortSignal.timeout(20000) })
+      .then((res) => res.json())
+      .then((userData) => {
+        if (userData.error) {
+          setError(userData.error);
+          return;
+        }
+        setSpace(userData);
+        setAgora(userData.doing ?? "");
+      })
+      .catch(() => {
+        setError("Não deu para carregar o espaço. O banco está lento ou fora.");
+      });
+    fetch(`/api/posts?handle=${handle}`, { signal: AbortSignal.timeout(25000) })
+      .then((res) => res.json())
+      .then((postData) => setPosts(postData.posts ?? []))
+      .catch(() => {});
   }
 
   useEffect(() => {
@@ -63,7 +75,18 @@ export function SpaceView({ handle }: { handle: string }) {
   async function follow() {
     const res = await fetch(`/api/users/${handle}`, { method: "POST" });
     const data = await res.json();
-    if (res.ok && space) setSpace({ ...space, following: data.following });
+    if (!res.ok || !space) return;
+    setSpace({
+      ...space,
+      following: data.following === true,
+      stats: {
+        ...space.stats,
+        stars: typeof data.stars === "number" ? data.stars : space.stats.stars,
+        followers: typeof data.followers === "number" ? data.followers : space.stats.followers,
+      },
+    });
+    window.dispatchEvent(new Event("nexo:followed"));
+    load();
   }
 
   async function moderate(action: "block" | "mute" | "report") {
@@ -117,35 +140,86 @@ export function SpaceView({ handle }: { handle: string }) {
     load();
   }
 
-  if (error) return <p className="px-5 py-10 text-mute">{error}</p>;
+  async function saveAgora() {
+    if (!space?.isSelf) return;
+    setSavingAgora(true);
+    await fetch(`/api/users/${handle}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ doing: agora.trim() }),
+    });
+    setSavingAgora(false);
+    load();
+  }
+
+  if (error) {
+    return (
+      <div className="px-5 py-10">
+        <p className="text-mute">{error}</p>
+        <button type="button" onClick={load} className="mt-3 text-sm text-ember">
+          Tentar de novo
+        </button>
+      </div>
+    );
+  }
   if (!space) return <p className="px-5 py-10 text-sm text-mute">Abrindo o espaço…</p>;
 
   const ideas = posts.filter((p) => p.kind === "idea");
   const wins = posts.filter((p) => p.kind === "achievement" || p.kind === "done");
+  const momentos = posts.filter((p) => p.kind === "talk" || p.kind === "building");
+
+  const atalhos = [
+    { href: "#agora", label: "Agora" },
+    { href: "#seguidores", label: "Estrelas" },
+    { href: "#gostos", label: "Gostos" },
+    { href: "#momentos", label: "Momentos" },
+    { href: "#ideias", label: "Ideias" },
+    { href: space.isSelf ? "/conversas" : `#conversar`, label: "Conversas" },
+    { href: "#projetos", label: "Projetos" },
+  ];
 
   return (
     <main className="space-y-4 pb-6">
       <header className="card px-5 py-8">
         <p className="text-xs uppercase tracking-[0.18em] text-ember">Meu Espaço</p>
+        <p className="mt-1 text-sm text-mute">Sua página na rede. O fio da home continua sendo o Nexo.</p>
         <div className="mt-4 flex items-start gap-4">
           <Avatar user={space.user} size={76} />
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-3xl tracking-tight">{space.user.name}</h1>
             <p className="text-mute">@{space.user.handle}</p>
-            <div className="mt-3 flex flex-wrap gap-3 text-sm text-mute">
+            <p className="mt-3 text-lg font-semibold text-ember">
+              ★ {formatStars(space.stats.stars ?? 0)} {(space.stats.stars ?? 0) === 1 ? "estrela" : "estrelas"}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-3 text-sm text-mute">
+              <a href="#seguidores">
+                <strong className="text-cream">{formatStars(space.stats.followers ?? 0)}</strong> seguidores
+              </a>
+              <a href="#seguindo">
+                <strong className="text-cream">{formatStars(space.stats.following ?? 0)}</strong> seguindo
+              </a>
               <span>
                 <strong className="text-cream">{space.stats.ideas}</strong> ideias
               </span>
               <span>
                 <strong className="text-cream">{space.stats.done}</strong> projetos concluídos
               </span>
-              <span>
-                Você ajudou <strong className="text-cream">{space.stats.helped}</strong>{" "}
-                {space.stats.helped === 1 ? "pessoa" : "pessoas"}
-              </span>
             </div>
           </div>
         </div>
+        <nav className="mt-5 flex flex-wrap gap-2">
+          {atalhos.map((item) =>
+            item.href.startsWith("/") ? (
+              <Link key={item.label} href={item.href} className="rounded-full bg-brand-soft px-3 py-1.5 text-xs font-medium text-ember">
+                {item.label}
+              </Link>
+            ) : (
+              <a key={item.label} href={item.href} className="rounded-full bg-brand-soft px-3 py-1.5 text-xs font-medium text-ember">
+                {item.label}
+              </a>
+            ),
+          )}
+        </nav>
         <div className="mt-5 flex flex-wrap gap-2">
           {space.isSelf ? (
             <button
@@ -164,9 +238,9 @@ export function SpaceView({ handle }: { handle: string }) {
                   space.following ? "border border-line bg-white" : "bg-ember text-white"
                 }`}
               >
-                {space.following ? "Acompanhando" : "Acompanhar jornada"}
+                {space.following ? "Seguindo" : "Seguir"}
               </button>
-              <button type="button" onClick={message} className="rounded-full border border-line px-4 py-2 text-sm">
+              <button id="conversar" type="button" onClick={message} className="rounded-full border border-line px-4 py-2 text-sm">
                 Conversar
               </button>
               <button type="button" onClick={() => moderate("mute")} className="text-sm text-mute">
@@ -183,6 +257,92 @@ export function SpaceView({ handle }: { handle: string }) {
         </div>
       </header>
 
+      <section id="seguidores" className="card px-5 py-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ember">Estrelas</p>
+        <h2 className="mt-1 text-lg font-semibold">Cada seguidor é uma estrela</h2>
+        <p className="mt-2 text-sm text-mute">
+          {space.isSelf
+            ? "Quem te segue aumenta as suas estrelas."
+            : `Seguir @${space.user.handle} dá uma estrela para esta pessoa.`}
+        </p>
+        {(space.followers ?? []).length === 0 ? (
+          <p className="mt-3 text-sm text-mute">Ainda sem seguidores.</p>
+        ) : (
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            {(space.followers ?? []).map((person) => (
+              <li key={person.id}>
+                <Link
+                  href={`/u/${person.handle}`}
+                  className="flex items-center gap-3 rounded-2xl border border-line px-3 py-2 hover:border-ember/40"
+                >
+                  <Avatar user={person} size={36} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{person.name}</span>
+                    <span className="block truncate text-xs text-mute">@{person.handle}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section id="seguindo" className="card px-5 py-5">
+        <h2 className="text-lg font-semibold">Seguindo</h2>
+        {(space.followingPeople ?? []).length === 0 ? (
+          <p className="mt-2 text-sm text-mute">Ainda não segue ninguém.</p>
+        ) : (
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {(space.followingPeople ?? []).map((person) => (
+              <li key={person.id}>
+                <Link
+                  href={`/u/${person.handle}`}
+                  className="flex items-center gap-3 rounded-2xl border border-line px-3 py-2 hover:border-ember/40"
+                >
+                  <Avatar user={person} size={36} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{person.name}</span>
+                    <span className="block truncate text-xs text-mute">@{person.handle}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section id="agora" className="card border-ember/20 bg-gradient-to-r from-[#f3e8ff] via-white to-white px-5 py-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ember">Agora</p>
+        <h2 className="mt-1 text-lg font-semibold">O que estou fazendo no momento</h2>
+        {space.isSelf ? (
+          <div className="mt-3 space-y-3">
+            <textarea
+              value={agora}
+              onChange={(e) => setAgora(e.target.value)}
+              rows={3}
+              maxLength={280}
+              placeholder="Ex.: Estudando um aplicativo, andando de moto, ouvindo música…"
+              className="field"
+            />
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-mute">Aparece no seu Espaço e na lateral da rede.</p>
+              <button
+                type="button"
+                onClick={saveAgora}
+                disabled={savingAgora}
+                className="rounded-full bg-ember px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+              >
+                {savingAgora ? "Salvando…" : "Atualizar agora"}
+              </button>
+            </div>
+          </div>
+        ) : space.doing ? (
+          <p className="mt-3 text-lg leading-7">{space.doing}</p>
+        ) : (
+          <p className="mt-3 text-sm text-mute">Esta pessoa ainda não disse o que está fazendo agora.</p>
+        )}
+      </section>
+
       {editing ? (
         <form onSubmit={save} className="card space-y-3 px-5 py-5">
           <input name="name" defaultValue={space.user.name} className="field" />
@@ -194,7 +354,7 @@ export function SpaceView({ handle }: { handle: string }) {
             [
               ["bio", "Biografia"],
               ["thinking", "O que estou pensando"],
-              ["doing", "O que estou fazendo"],
+              ["doing", "O que estou fazendo agora"],
               ["learning", "O que estou aprendendo"],
               ["helpOffering", "Ajuda que ofereço"],
               ["helpSeeking", "Ajuda que estou procurando"],
@@ -232,10 +392,9 @@ export function SpaceView({ handle }: { handle: string }) {
           </button>
         </form>
       ) : (
-        <section className="grid gap-3 sm:grid-cols-2">
+        <section id="gostos" className="grid gap-3 sm:grid-cols-2">
           <Card title="Biografia" text={space.bio} />
-          <Card title="O que estou pensando" text={space.thinking} />
-          <Card title="O que estou fazendo" text={space.doing} />
+          <Card title="O que gosto / estou pensando" text={space.thinking} />
           <Card title="O que estou aprendendo" text={space.learning} />
           <Card title="Ajuda que ofereço" text={space.helpOffering} />
           <Card title="Ajuda que procuro" text={space.helpSeeking} />
@@ -243,7 +402,7 @@ export function SpaceView({ handle }: { handle: string }) {
       )}
 
       {space.visible.projects ? (
-        <section className="card px-5 py-5">
+        <section id="projetos" className="card px-5 py-5">
           <h2 className="text-xl font-semibold">Meus projetos</h2>
           {space.projects.length === 0 ? (
             <p className="mt-2 text-sm text-mute">Nenhuma jornada ainda.</p>
@@ -267,8 +426,70 @@ export function SpaceView({ handle }: { handle: string }) {
         </section>
       ) : null}
 
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {SPACE_CARDS.map((card) => {
+          const latest = posts.find((p) => p.spaceCard === card.id && p.mediaUrl);
+          return (
+            <a
+              key={card.id}
+              href={`#card-${card.id}`}
+              className="overflow-hidden rounded-2xl border border-line bg-white"
+            >
+              {latest?.mediaKind === "video" && latest.mediaUrl ? (
+                <video src={latest.mediaUrl} muted playsInline className="h-28 w-full object-cover" />
+              ) : latest?.mediaUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={latest.mediaUrl}
+                  alt=""
+                  className="h-28 w-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                />
+              ) : (
+                <div className="flex h-28 items-center justify-center bg-paper px-3 text-center text-xs text-mute">
+                  Sem foto ainda
+                </div>
+              )}
+              <p className="px-3 py-2 text-sm font-medium leading-5">{card.label}</p>
+            </a>
+          );
+        })}
+      </section>
+
+      {SPACE_CARDS.map((card) => {
+        const list = posts.filter((p) => p.spaceCard === card.id);
+        if (list.length === 0) return null;
+        return (
+          <section key={card.id} id={`card-${card.id}`} className="space-y-3">
+            <h2 className="text-xl font-semibold">{card.label}</h2>
+            {list.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                onChange={(n) => setPosts((l) => l.map((i) => (i.id === n.id ? n : i)))}
+              />
+            ))}
+          </section>
+        );
+      })}
+
+      <section id="momentos" className="space-y-3">
+        <h2 className="text-xl font-semibold">Momentos</h2>
+        {momentos.length === 0 ? (
+          <p className="card px-5 py-5 text-sm text-mute">
+            Ainda sem momentos. {space.isSelf ? "Use Criar para mostrar o que está vivendo." : ""}
+          </p>
+        ) : (
+          momentos.map((post) => (
+            <PostCard key={post.id} post={post} onChange={(n) => setPosts((l) => l.map((i) => (i.id === n.id ? n : i)))} />
+          ))
+        )}
+      </section>
+
       {space.visible.ideas && ideas.length ? (
-        <section className="space-y-3">
+        <section id="ideias" className="space-y-3">
           <h2 className="text-xl font-semibold">Ideias</h2>
           {ideas.map((post) => (
             <PostCard key={post.id} post={post} onChange={(n) => setPosts((l) => l.map((i) => (i.id === n.id ? n : i)))} />

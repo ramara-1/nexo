@@ -96,3 +96,89 @@ select {
 .animate-rise {
   animation: rise 0.45s ease both;
 }
+
+.star-pupils {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: star-look 3.6s ease-in-out infinite;
+}
+
+.star-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: star-blink 5.2s ease-in-out infinite;
+}
+
+.star-mascot-float {
+  transform: translateX(-50%);
+  animation: star-float 3.2s ease-in-out infinite;
+}
+
+.star-mascot-jump {
+  animation: star-jump 0.7s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+@keyframes star-float {
+  0%,
+  100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, -6%);
+  }
+}
+
+@keyframes star-look {
+  0%,
+  14% {
+    transform: translate(0, 4px);
+  }
+  24% {
+    transform: translate(-3px, 3px);
+  }
+  38% {
+    transform: translate(0, 6px);
+  }
+  52% {
+    transform: translate(3.5px, 4px);
+  }
+  66% {
+    transform: translate(-2px, 5px);
+  }
+  80% {
+    transform: translate(2px, 2px);
+  }
+  100% {
+    transform: translate(0, 4px);
+  }
+}
+
+@keyframes star-blink {
+  0%,
+  86%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  90% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes star-jump {
+  0% {
+    transform: translate(-50%, 0) scale(1);
+  }
+  28% {
+    transform: translate(-50%, -30%) scale(1.08);
+  }
+  48% {
+    transform: translate(-50%, 6%) scale(0.94);
+  }
+  68% {
+    transform: translate(-50%, -12%) scale(1.04);
+  }
+  100% {
+    transform: translate(-50%, 0) scale(1);
+  }
+}

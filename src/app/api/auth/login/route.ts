@@ -11,15 +11,30 @@ export async function POST(request: Request) {
   };
   const email = body.email?.trim().toLowerCase() ?? "";
   const password = body.password ?? "";
+  const login = email.replace(/^@/, "");
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = login.includes("@")
+    ? await prisma.user.findUnique({ where: { email: login } })
+    : await prisma.user.findUnique({ where: { handle: login } });
   if (!user) {
-    return NextResponse.json({ error: "Conta não encontrada." }, { status: 401 });
+    return NextResponse.json(
+      {
+        error:
+          "Conta não encontrada neste banco. Use ramara@nexo.social ou marina@nexo.social, senha nexo123. Ou crie a conta de novo em Cadastro.",
+      },
+      { status: 401 },
+    );
   }
 
   const ok = await bcrypt.compare(password, user.passwordHash);
   if (!ok) {
-    return NextResponse.json({ error: "Senha incorreta." }, { status: 401 });
+    return NextResponse.json(
+      {
+        error:
+          "Senha incorreta. Depois que o banco caiu, a senha das contas de demo voltou a ser nexo123.",
+      },
+      { status: 401 },
+    );
   }
 
   const token = await signSession({

@@ -5,11 +5,12 @@ import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { PROJECT_STEPS } from "@/lib/catalog";
 import { progressOf } from "@/lib/progress";
+import { formatStars } from "@/lib/stars";
 import type { PublicUser } from "@/lib/serialize";
 
 type Space = {
   user: PublicUser;
-  stats: { ideas: number; helped: number; done: number };
+  stats: { ideas: number; helped: number; done: number; stars?: number; followers?: number; following?: number };
   following: boolean;
   projects: { id: string; title: string; status: string }[];
   helpSeeking: string;
@@ -22,11 +23,15 @@ export function RightRail({ me }: { me: PublicUser }) {
   const [featured, setFeatured] = useState<{ id: string; title: string; status: string }[]>([]);
 
   useEffect(() => {
-    fetch(`/api/users/${me.handle}`)
-      .then(async (res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && !data.error) setSpace(data);
-      });
+    function loadMine() {
+      fetch(`/api/users/${me.handle}`)
+        .then(async (res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && !data.error) setSpace(data);
+        });
+    }
+    loadMine();
+    window.addEventListener("nexo:followed", loadMine);
     fetch("/api/search?q=")
       .then(async (res) => (res.ok ? res.json() : { people: [] }))
       .then((data) => setHelpers((data.people ?? []).slice(0, 3)));
@@ -43,6 +48,7 @@ export function RightRail({ me }: { me: PublicUser }) {
         }
         setFeatured(list.slice(0, 3));
       });
+    return () => window.removeEventListener("nexo:followed", loadMine);
   }, [me.handle]);
 
   const current = space?.projects[0];
@@ -59,10 +65,23 @@ export function RightRail({ me }: { me: PublicUser }) {
           </div>
         </div>
         <div className="mt-4 grid grid-cols-3 text-center">
-          <Stat n={space?.projects.length ?? 0} label="Projetos" />
-          <Stat n={space?.stats.done ?? 0} label="Conquistas" />
-          <Stat n={space?.stats.helped ?? 0} label="Ajudou" />
+          <Stat n={formatStars(space?.stats.stars ?? 0)} label="Estrelas" />
+          <Stat n={formatStars(space?.stats.followers ?? 0)} label="Seguidores" />
+          <Stat n={formatStars(space?.stats.following ?? 0)} label="Seguindo" />
         </div>
+        {space?.doing ? (
+          <div className="mt-4 rounded-2xl bg-brand-soft px-3 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-ember">Agora</p>
+            <p className="mt-1 text-sm leading-5">{space.doing}</p>
+            <Link href="/espaco" className="mt-2 inline-block text-xs text-ember">
+              Abrir Meu Espaço
+            </Link>
+          </div>
+        ) : (
+          <Link href="/espaco#agora" className="mt-4 block text-xs text-ember">
+            Dizer o que estou fazendo agora
+          </Link>
+        )}
       </div>
 
       <div className="card p-4">
@@ -126,7 +145,7 @@ export function RightRail({ me }: { me: PublicUser }) {
   );
 }
 
-function Stat({ n, label }: { n: number; label: string }) {
+function Stat({ n, label }: { n: number | string; label: string }) {
   return (
     <div>
       <p className="text-lg font-semibold">{n}</p>

@@ -4,6 +4,7 @@ import { readSession } from "@/lib/auth";
 import { parsePrivacy, relation, canSeeContent } from "@/lib/access";
 import { publicUser, serializeProject, serializeSpace } from "@/lib/serialize";
 import { notify } from "@/lib/notify";
+import { starCounts } from "@/lib/stars";
 import type { SpaceField, Visibility } from "@/lib/catalog";
 
 export async function GET(
@@ -30,16 +31,29 @@ export async function GET(
   const isSelf = session.id === user.id;
   const privacy = parsePrivacy(user.spacePrivacy);
 
-  const [ideas, helped, done] = await Promise.all([
+  const [ideas, helped, done, counts, followerRows, followingRows] = await Promise.all([
     prisma.post.count({ where: { authorId: user.id, kind: "idea" } }),
     prisma.comment.count({ where: { userId: user.id, markedHelpful: true } }),
     prisma.project.count({ where: { authorId: user.id, status: "done" } }),
+    starCounts(user.id),
+    prisma.follow.findMany({
+      where: { followingId: user.id },
+      take: 24,
+      orderBy: { createdAt: "desc" },
+      include: { follower: true },
+    }),
+    prisma.follow.findMany({
+      where: { followerId: user.id },
+      take: 24,
+      orderBy: { createdAt: "desc" },
+      include: { following: true },
+    }),
   ]);
 
   const space = serializeSpace(user, {
     isSelf,
     following: rel.following,
-    stats: { ideas, helped, done },
+    stats: { ideas, helped, done, ...counts },
   });
 
   if (!isSelf) {
@@ -66,6 +80,8 @@ export async function GET(
     user: publicUser(user),
     muted: rel.muted,
     projects: visibleProjects.map(serializeProject),
+    followers: followerRows.map((row) => publicUser(row.follower)),
+    followingPeople: followingRows.map((row) => publicUser(row.following)),
     visible: {
       projects: isSelf || canSeeContent(privacy.projects, user.id, session.id, rel.following),
       ideas: isSelf || canSeeContent(privacy.ideas, user.id, session.id, rel.following),
@@ -101,14 +117,30 @@ export async function POST(
         followerId_followingId: { followerId: session.id, followingId: user.id },
       },
     });
-    return NextResponse.json({ following: false });
+    const counts = await starCounts(user.id);
+    return NextResponse.json({
+      following: false,
+      stars: counts.stars,
+      followers: counts.followers,
+      followingCount: counts.following,
+    });
   }
 
   await prisma.follow.create({
     data: { followerId: session.id, followingId: user.id },
   });
-  await notify({ userId: user.id, actorId: session.id, type: "follow" });
-  return NextResponse.json({ following: true });
+  try {
+    await notify({ userId: user.id, actorId: session.id, type: "follow" });
+  } catch {
+    // A estrela já foi dada; a notificação não pode desfazer o seguir.
+  }
+  const counts = await starCounts(user.id);
+  return NextResponse.json({
+    following: true,
+    stars: counts.stars,
+    followers: counts.followers,
+    followingCount: counts.following,
+  });
 }
 
 export async function PATCH(

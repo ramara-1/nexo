@@ -49,11 +49,12 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </>
       ) : null}
       <Field
-        label="E-mail"
-        type="email"
+        label={mode === "login" ? "E-mail ou @" : "E-mail"}
+        type={mode === "login" ? "text" : "email"}
         value={email}
         onChange={setEmail}
-        autoComplete="email"
+        autoComplete="username"
+        placeholder={mode === "login" ? "ramara@nexo.social" : undefined}
       />
       <Field
         label="Senha"
