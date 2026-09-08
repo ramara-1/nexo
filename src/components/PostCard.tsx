@@ -78,7 +78,13 @@ export function PostCard({
               <img src={post.mediaUrl} alt="" className="mt-3 max-h-[360px] w-full rounded-2xl object-cover" />
             ) : null}
             {post.mediaKind === "video" && post.mediaUrl ? (
-              <video src={post.mediaUrl} controls className="mt-3 w-full rounded-2xl" />
+              <video
+                src={post.mediaUrl}
+                controls
+                playsInline
+                onClick={(e) => e.preventDefault()}
+                className="mt-3 aspect-video max-h-[70vh] w-full rounded-2xl bg-black object-contain"
+              />
             ) : null}
             {post.mediaKind === "file" && post.mediaUrl ? (
               <span className="mt-3 inline-flex rounded-xl border border-line px-3 py-2 text-sm text-mute">
