@@ -50,7 +50,7 @@ export function QuickPost({
         body: form,
         signal: AbortSignal.timeout(file ? 120000 : 20000),
       });
-      const data = await readApiError(res);
+      const data = await readApiError<{ post: FeedPost }>(res);
       setBody("");
       setFile(null);
       setSpaceCard("");
