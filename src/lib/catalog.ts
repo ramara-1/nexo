@@ -73,7 +73,7 @@ export function isVisibility(value: string): value is Visibility {
 }
 
 export const SPACE_CARDS = [
-  { id: "wheels", label: "Paixão por duas rodas" },
+  { id: "wheels", label: "O que me apaixona" },
   { id: "places", label: "Lugares que me inspiram" },
   { id: "music", label: "Música que me conecta" },
   { id: "now", label: "Meu momento de agora" },

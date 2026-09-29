@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { CreateForm } from "@/components/CreateForm";
-import { isPostKind } from "@/lib/catalog";
+import { isPostKind, isSpaceCard } from "@/lib/catalog";
 import { Suspense } from "react";
 
 function Inner() {
@@ -11,6 +11,8 @@ function Inner() {
   const router = useRouter();
   const tipo = params.get("tipo") ?? "idea";
   const kind = isPostKind(tipo) ? tipo : "idea";
+  const requestedCard = params.get("card") ?? "";
+  const initialSpaceCard = isSpaceCard(requestedCard) ? requestedCard : "";
 
   return (
     <main className="card">
@@ -19,8 +21,9 @@ function Inner() {
         <p className="mt-1 text-sm text-mute">Mostre o que está nascendo — não só o que já ficou pronto.</p>
       </header>
       <CreateForm
-        key={kind}
+        key={`${kind}:${initialSpaceCard}`}
         initialKind={kind}
+        initialSpaceCard={initialSpaceCard}
         onCreated={() => router.push("/home#fio")}
       />
     </main>

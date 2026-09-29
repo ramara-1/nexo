@@ -11,8 +11,8 @@
   --color-brand-soft: #eee9ff;
   --color-help: #e11d48;
   --color-ok: #16a34a;
-  --font-sans: var(--font-outfit);
-  --font-display: var(--font-outfit);
+  --font-sans: "Inter", "Segoe UI", sans-serif;
+  --font-display: "Inter", "Segoe UI", sans-serif;
 }
 
 html,

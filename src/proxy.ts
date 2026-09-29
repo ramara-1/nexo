@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
-const PUBLIC = new Set(["/", "/login", "/cadastro"]);
+const PUBLIC = new Set([
+  "/",
+  "/login",
+  "/cadastro",
+  "/esqueci-senha",
+  "/redefinir-senha",
+]);
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

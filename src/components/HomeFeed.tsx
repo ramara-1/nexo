@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { MeuEspacoCover } from "@/components/MeuEspacoCover";
 import { PostCard } from "@/components/PostCard";
@@ -10,14 +10,11 @@ import type { FeedPost } from "@/lib/serialize";
 
 function FeedInner() {
   const params = useSearchParams();
-  const initial = params.get("tab") ?? "for-you";
-  const [tab, setTab] = useState(initial);
+  const router = useRouter();
+  const tab = params.get("tab") ?? "for-you";
   const [posts, setPosts] = useState<FeedPost[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setTab(initial);
-  }, [initial]);
+  const [loadedTab, setLoadedTab] = useState<string | null>(null);
+  const loading = loadedTab !== tab;
 
   useEffect(() => {
     if (window.location.hash !== "#fio") return;
@@ -28,20 +25,22 @@ function FeedInner() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     fetch(`/api/posts?tab=${tab}`, { signal: AbortSignal.timeout(25000) })
       .then(async (res) => {
         if (!res.ok) return { posts: [] };
         return res.json();
       })
       .then((data) => {
-        if (!cancelled) setPosts(data.posts ?? []);
+        if (!cancelled) {
+          setPosts(data.posts ?? []);
+          setLoadedTab(tab);
+        }
       })
       .catch(() => {
-        if (!cancelled) setPosts([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setPosts([]);
+          setLoadedTab(tab);
+        }
       });
     return () => {
       cancelled = true;
@@ -67,6 +66,7 @@ function FeedInner() {
         ),
     [posts],
   );
+  const visiblePosts = posts.filter((post) => !(post.spaceCard === "now" && post.mediaUrl));
 
   return (
     <main className="space-y-4">
@@ -79,7 +79,7 @@ function FeedInner() {
 
       <QuickPost
         onCreated={(post) => {
-          if (tab !== "for-you") setTab("for-you");
+          if (tab !== "for-you") router.push("/home", { scroll: false });
           setPosts((list) => [post, ...list.filter((item) => item.id !== post.id)]);
         }}
       />
@@ -89,7 +89,7 @@ function FeedInner() {
           <button
             key={item.id}
             type="button"
-            onClick={() => setTab(item.id)}
+            onClick={() => router.push(`/home?tab=${item.id}`, { scroll: false })}
             className={`shrink-0 rounded-full px-4 py-1.5 text-sm ${
               tab === item.id ? "bg-ember text-white" : "bg-white text-mute hover:text-cream"
             }`}
@@ -107,7 +107,7 @@ function FeedInner() {
         </div>
       ) : (
         <div className="space-y-4">
-          {posts.map((post) => (
+          {visiblePosts.map((post) => (
             <PostCard
               key={post.id}
               post={post}

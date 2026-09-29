@@ -11,9 +11,11 @@ import type { FeedPost } from "@/lib/serialize";
 export function PostCard({
   post,
   onChange,
+  showMedia = true,
 }: {
   post: FeedPost;
   onChange?: (next: FeedPost) => void;
+  showMedia?: boolean;
 }) {
   const router = useRouter();
   const meta = kindMeta(post.kind);
@@ -73,20 +75,30 @@ export function PostCard({
             {post.spaceCard && spaceCardMeta(post.spaceCard) ? (
               <p className="mt-2 text-xs text-ember">{spaceCardMeta(post.spaceCard)?.label}</p>
             ) : null}
-            {post.mediaKind === "image" && post.mediaUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={post.mediaUrl} alt="" className="mt-3 max-h-[360px] w-full rounded-2xl object-cover" />
+            {showMedia && post.mediaKind === "image" && post.mediaUrl ? (
+              <div className="mx-auto mt-3 w-fit max-w-full">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={post.mediaUrl}
+                  alt=""
+                  className="block h-auto max-h-[min(80vh,720px)] w-auto max-w-full"
+                  style={{ objectFit: "contain" }}
+                />
+              </div>
             ) : null}
-            {post.mediaKind === "video" && post.mediaUrl ? (
-              <video
-                src={post.mediaUrl}
-                controls
-                playsInline
-                onClick={(e) => e.preventDefault()}
-                className="mt-3 aspect-video max-h-[70vh] w-full rounded-2xl bg-black object-contain"
-              />
+            {showMedia && post.mediaKind === "video" && post.mediaUrl ? (
+              <div className="mx-auto mt-3 w-fit max-w-full rounded-2xl border border-line bg-black p-2">
+                <video
+                  src={post.mediaUrl}
+                  controls
+                  playsInline
+                  onClick={(e) => e.preventDefault()}
+                  className="block h-auto max-h-[min(80vh,720px)] w-auto max-w-full"
+                  style={{ objectFit: "contain" }}
+                />
+              </div>
             ) : null}
-            {post.mediaKind === "file" && post.mediaUrl ? (
+            {showMedia && post.mediaKind === "file" && post.mediaUrl ? (
               <span className="mt-3 inline-flex rounded-xl border border-line px-3 py-2 text-sm text-mute">
                 📎 {post.fileName ?? "arquivo"}
               </span>

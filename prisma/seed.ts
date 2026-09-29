@@ -20,6 +20,34 @@ async function main() {
 
   const hash = await bcrypt.hash(password, 10);
 
+  const ramara = await prisma.user.create({
+    data: {
+      handle: "ramara",
+      name: "Ramara Matias",
+      email: "ramara@nexo.social",
+      passwordHash: hash,
+      bio: "Estou construindo o Nexo — um espaço para mostrar o que a gente gosta.",
+      thinking: "Como fazer as pessoas se encontrarem pelo que amam.",
+      doing: "Cuidando do Meu Espaço e da rede.",
+      learning: "Produto, pessoas e persistência.",
+      helpOffering: "Posso ouvir ideias e ajudar a organizar o próximo passo.",
+      helpSeeking: "Pessoas que querem testar o Nexo com sinceridade.",
+      avatarHue: 18,
+      onboardingDone: true,
+      spacePrivacy: JSON.stringify({
+        bio: "public",
+        thinking: "public",
+        doing: "public",
+        learning: "public",
+        projects: "public",
+        achievements: "public",
+        ideas: "public",
+        helpOffering: "public",
+        helpSeeking: "followers",
+      }),
+    },
+  });
+
   const marina = await prisma.user.create({
     data: {
       handle: "marina",
@@ -286,7 +314,10 @@ async function main() {
     ],
   });
 
-  console.log("Nexo semeado. Senha: nexo123");
+  console.log("Nexo semeado. Contas: ramara / marina. Senha: nexo123");
+  await prisma.follow.create({
+    data: { followerId: ramara.id, followingId: marina.id },
+  });
   console.log("marina@nexo.social  leo@nexo.social  ana@nexo.social");
 }
 

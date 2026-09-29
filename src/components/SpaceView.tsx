@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { PostCard } from "@/components/PostCard";
 import { SPACE_CARDS, SPACE_FIELDS, VISIBILITY, type SpaceField, type Visibility } from "@/lib/catalog";
@@ -45,8 +45,10 @@ export function SpaceView({ handle }: { handle: string }) {
   const [agora, setAgora] = useState("");
   const [savingAgora, setSavingAgora] = useState(false);
   const [error, setError] = useState("");
+  const [selectedMedia, setSelectedMedia] = useState<FeedPost | null>(null);
+  const mediaViewerRef = useRef<HTMLDialogElement>(null);
 
-  function load() {
+  async function load() {
     setError("");
     fetch(`/api/users/${handle}`, { signal: AbortSignal.timeout(20000) })
       .then((res) => res.json())
@@ -68,9 +70,16 @@ export function SpaceView({ handle }: { handle: string }) {
   }
 
   useEffect(() => {
-    load();
+    const timer = window.setTimeout(() => void load(), 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => window.clearTimeout(timer);
   }, [handle]);
+
+  useEffect(() => {
+    if (selectedMedia && !mediaViewerRef.current?.open) {
+      mediaViewerRef.current?.showModal();
+    }
+  }, [selectedMedia]);
 
   async function follow() {
     const res = await fetch(`/api/users/${handle}`, { method: "POST" });
@@ -164,9 +173,10 @@ export function SpaceView({ handle }: { handle: string }) {
   }
   if (!space) return <p className="px-5 py-10 text-sm text-mute">Abrindo o espaço…</p>;
 
-  const ideas = posts.filter((p) => p.kind === "idea");
-  const wins = posts.filter((p) => p.kind === "achievement" || p.kind === "done");
-  const momentos = posts.filter((p) => p.kind === "talk" || p.kind === "building");
+  const profilePosts = posts.filter((post) => !(post.spaceCard === "now" && post.mediaUrl));
+  const ideas = profilePosts.filter((p) => p.kind === "idea");
+  const wins = profilePosts.filter((p) => p.kind === "achievement" || p.kind === "done");
+  const momentos = profilePosts.filter((p) => p.kind === "talk" || p.kind === "building");
 
   const atalhos = [
     { href: "#agora", label: "Agora" },
@@ -430,36 +440,42 @@ export function SpaceView({ handle }: { handle: string }) {
         {SPACE_CARDS.map((card) => {
           const latest = posts.find((p) => p.spaceCard === card.id && p.mediaUrl);
           return (
-            <a
+            <div
               key={card.id}
-              href={`#card-${card.id}`}
-              className="overflow-hidden rounded-2xl border border-line bg-white"
+              className={`relative flex min-h-24 rounded-2xl bg-white transition-shadow duration-300 ${latest ? "shadow-[0_0_20px_rgba(168,85,247,0.6)]" : ""}`}
             >
-              {latest?.mediaKind === "video" && latest.mediaUrl ? (
-                <video src={latest.mediaUrl} muted playsInline className="h-28 w-full object-cover" />
-              ) : latest?.mediaUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={latest.mediaUrl}
-                  alt=""
-                  className="h-28 w-full object-cover"
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
-                />
+              {latest?.mediaUrl ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedMedia(latest)}
+                  aria-label={`Ver mídia publicada em ${card.label}`}
+                  className="flex min-w-0 flex-1 items-center py-4 pl-3 pr-12 text-left text-sm font-medium leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+                >
+                  {card.label}
+                </button>
               ) : (
-                <div className="flex h-28 items-center justify-center bg-paper px-3 text-center text-xs text-mute">
-                  Sem foto ainda
-                </div>
+                <a
+                  href={`#card-${card.id}`}
+                  className="flex min-w-0 flex-1 items-center py-4 pl-3 pr-12 text-sm font-medium leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+                >
+                  {card.label}
+                </a>
               )}
-              <p className="px-3 py-2 text-sm font-medium leading-5">{card.label}</p>
-            </a>
+              <Link
+                href={`/criar?card=${card.id}`}
+                aria-label={`Adicionar foto ou vídeo em ${card.label}`}
+                title={`Adicionar foto ou vídeo em ${card.label}`}
+                className="absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-black/65 text-lg font-semibold leading-none text-white shadow-sm backdrop-blur-sm hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+              >
+                +
+              </Link>
+            </div>
           );
         })}
       </section>
 
       {SPACE_CARDS.map((card) => {
-        const list = posts.filter((p) => p.spaceCard === card.id);
+        const list = profilePosts.filter((p) => p.spaceCard === card.id);
         if (list.length === 0) return null;
         return (
           <section key={card.id} id={`card-${card.id}`} className="space-y-3">
@@ -468,6 +484,7 @@ export function SpaceView({ handle }: { handle: string }) {
               <PostCard
                 key={post.id}
                 post={post}
+                showMedia={!post.spaceCard}
                 onChange={(n) => setPosts((l) => l.map((i) => (i.id === n.id ? n : i)))}
               />
             ))}
@@ -483,7 +500,7 @@ export function SpaceView({ handle }: { handle: string }) {
           </p>
         ) : (
           momentos.map((post) => (
-            <PostCard key={post.id} post={post} onChange={(n) => setPosts((l) => l.map((i) => (i.id === n.id ? n : i)))} />
+            <PostCard key={post.id} post={post} showMedia={!post.spaceCard} onChange={(n) => setPosts((l) => l.map((i) => (i.id === n.id ? n : i)))} />
           ))
         )}
       </section>
@@ -492,7 +509,7 @@ export function SpaceView({ handle }: { handle: string }) {
         <section id="ideias" className="space-y-3">
           <h2 className="text-xl font-semibold">Ideias</h2>
           {ideas.map((post) => (
-            <PostCard key={post.id} post={post} onChange={(n) => setPosts((l) => l.map((i) => (i.id === n.id ? n : i)))} />
+            <PostCard key={post.id} post={post} showMedia={!post.spaceCard} onChange={(n) => setPosts((l) => l.map((i) => (i.id === n.id ? n : i)))} />
           ))}
         </section>
       ) : null}
@@ -501,23 +518,63 @@ export function SpaceView({ handle }: { handle: string }) {
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">Conquistas</h2>
           {wins.map((post) => (
-            <PostCard key={post.id} post={post} onChange={(n) => setPosts((l) => l.map((i) => (i.id === n.id ? n : i)))} />
+            <PostCard key={post.id} post={post} showMedia={!post.spaceCard} onChange={(n) => setPosts((l) => l.map((i) => (i.id === n.id ? n : i)))} />
           ))}
         </section>
       ) : null}
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">O fio</h2>
-        {posts
+        {profilePosts
           .filter((p) => p.kind !== "idea" && p.kind !== "achievement" && p.kind !== "done")
           .map((post) => (
           <PostCard
             key={post.id}
             post={post}
+            showMedia={!post.spaceCard}
             onChange={(next) => setPosts((list) => list.map((item) => (item.id === next.id ? next : item)))}
           />
         ))}
       </section>
+
+      <dialog
+        ref={mediaViewerRef}
+        aria-label={`Mídia de ${space.user.name}`}
+        onClose={() => setSelectedMedia(null)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) mediaViewerRef.current?.close();
+        }}
+        className="fixed inset-0 m-0 h-screen max-h-none w-screen max-w-none bg-black/85 p-4 text-white backdrop:bg-black/75"
+      >
+        {selectedMedia ? (
+          <div className="relative flex h-full w-full flex-col items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => mediaViewerRef.current?.close()}
+              className="absolute right-0 top-0 z-10 rounded-full bg-black/60 px-4 py-2 text-sm text-white hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              Fechar
+            </button>
+            {selectedMedia.mediaKind === "video" ? (
+              <video
+                src={selectedMedia.mediaUrl ?? undefined}
+                controls
+                autoPlay
+                playsInline
+                className="max-h-[85vh] max-w-[94vw] object-contain"
+              />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={selectedMedia.mediaUrl ?? undefined}
+                alt={`Foto publicada em ${selectedMedia.spaceCard ? "um card" : "uma publicação"}`}
+                className="max-h-[85vh] max-w-[94vw] object-contain"
+              />
+            )}
+            <p className="text-sm text-white/80">{space.user.name}</p>
+          </div>
+        ) : null}
+      </dialog>
     </main>
   );
 }

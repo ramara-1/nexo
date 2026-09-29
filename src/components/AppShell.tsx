@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useSyncExternalStore, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Logo } from "@/components/Logo";
 import { Onboarding } from "@/components/Onboarding";
@@ -43,13 +43,16 @@ export function AppShell({
   const router = useRouter();
   const searchParams = useSearchParams();
   const feedTab = searchParams.get("tab");
-  const [showOnboarding, setShowOnboarding] = useState(false);
   const [q, setQ] = useState("");
-
-  useEffect(() => {
-    const skipped = localStorage.getItem("nexo-onboarding-done") === "1";
-    setShowOnboarding(!me.onboardingDone && !skipped);
-  }, [me.onboardingDone]);
+  const skippedOnboarding = useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener("storage", onChange);
+      return () => window.removeEventListener("storage", onChange);
+    },
+    () => localStorage.getItem("nexo-onboarding-done") === "1",
+    () => false,
+  );
+  const showOnboarding = !me.onboardingDone && !skippedOnboarding;
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });

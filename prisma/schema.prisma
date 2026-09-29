@@ -7,6 +7,16 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum MediaStatus {
+  PENDING
+  READY
+}
+
 model User {
   id              String   @id @default(cuid())
   handle          String   @unique
@@ -42,6 +52,20 @@ model User {
   mutesReceived    Mute[]          @relation("MutesReceived")
   reportsMade      Report[]
   helpfulComments  Comment[]       @relation("HelpfulFor")
+  passwordResetTokens PasswordResetToken[]
+  media               Media[]
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Project {
@@ -79,10 +103,30 @@ model Post {
   comments      Comment[]
   notifications Notification[]
   messages      Message[]
+  media         Media[]
 
   @@index([createdAt])
   @@index([kind])
   @@index([authorId, spaceCard])
+}
+
+model Media {
+  id          String      @id @default(cuid())
+  url         String
+  objectKey   String      @unique
+  type        MediaType
+  size        Int
+  contentType String
+  fileName    String
+  status      MediaStatus @default(PENDING)
+  createdAt   DateTime    @default(now())
+  userId      String
+  postId      String?
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post        Post?       @relation(fields: [postId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status, createdAt])
+  @@index([postId])
 }
 
 model Reaction {

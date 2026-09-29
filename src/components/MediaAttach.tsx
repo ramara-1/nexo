@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { mediaKindOf, mediaSizeError } from "@/lib/mediaKind";
 
 export function MediaAttach({
@@ -13,7 +13,7 @@ export function MediaAttach({
   const photoRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLInputElement>(null);
   const anyRef = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState("");
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file]);
 
   useEffect(() => {
     function open() {
@@ -23,15 +23,9 @@ export function MediaAttach({
     return () => window.removeEventListener("nexo:open-media", open);
   }, []);
 
-  useEffect(() => {
-    if (!file) {
-      setPreview("");
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
 
   const kind = file ? mediaKindOf(file) : null;
   const sizeHint = file ? mediaSizeError(file) : null;
@@ -43,11 +37,26 @@ export function MediaAttach({
   return (
     <div className="space-y-2">
       {preview && kind === "image" ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={preview} alt="" className="max-h-56 w-full rounded-2xl object-cover" />
+        <div className="mx-auto w-fit max-w-full rounded-2xl border border-line bg-paper p-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={preview}
+            alt=""
+            className="block h-auto max-h-[min(75vh,640px)] w-auto max-w-full"
+            style={{ objectFit: "contain" }}
+          />
+        </div>
       ) : null}
       {preview && kind === "video" ? (
-        <video src={preview} controls playsInline className="max-h-56 w-full rounded-2xl bg-black" />
+        <div className="mx-auto w-fit max-w-full rounded-2xl border border-line bg-black p-2">
+          <video
+            src={preview}
+            controls
+            playsInline
+            className="block h-auto max-h-[min(75vh,640px)] w-auto max-w-full"
+            style={{ objectFit: "contain" }}
+          />
+        </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <label className="cursor-pointer rounded-full border border-line px-3 py-2 text-sm text-mute hover:text-cream">

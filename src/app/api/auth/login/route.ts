@@ -13,9 +13,18 @@ export async function POST(request: Request) {
   const password = body.password ?? "";
   const login = email.replace(/^@/, "");
 
-  const user = login.includes("@")
-    ? await prisma.user.findUnique({ where: { email: login } })
-    : await prisma.user.findUnique({ where: { handle: login } });
+  let user;
+  try {
+    user = login.includes("@")
+      ? await prisma.user.findUnique({ where: { email: login } })
+      : await prisma.user.findUnique({ where: { handle: login } });
+  } catch (error) {
+    console.error("Login indisponível: banco de dados não respondeu", error);
+    return NextResponse.json(
+      { error: "O banco de dados está indisponível. Tente novamente em alguns instantes." },
+      { status: 503 },
+    );
+  }
   if (!user) {
     return NextResponse.json(
       {

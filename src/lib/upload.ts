@@ -21,7 +21,9 @@ export async function saveUpload(file: File) {
   if (file.size > max) {
     throw new Error(
       hosted && !canBlob
-        ? "Esse arquivo é grande demais (máx. 4 MB no site publicado)."
+        ? mediaKind === "image"
+          ? "Essa foto é grande demais (máx. 4 MB no site publicado)."
+          : "Esse vídeo é grande demais (máx. 4 MB no site publicado)."
         : "Arquivo grande demais (máx. 40 MB).",
     );
   }

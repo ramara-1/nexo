@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 
-const SCHEMA_GEN = "nexo-postgres-2";
+const SCHEMA_GEN = "nexo-postgres-3";
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
   prismaSchema?: string;

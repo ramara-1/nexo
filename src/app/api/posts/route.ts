@@ -10,6 +10,8 @@ import { notify } from "@/lib/notify";
 import { like } from "@/lib/like";
 import { saveUpload } from "@/lib/upload";
 import { isBlobMediaUrl, mediaKindOf } from "@/lib/mediaKind";
+import { MediaStatus, MediaType } from "@prisma/client";
+import { uploadedR2Object } from "@/lib/r2";
 
 export async function GET(request: Request) {
   const session = await readSession();
@@ -77,6 +79,7 @@ export async function POST(request: Request) {
     const remoteUrl = String(form.get("mediaUrl") ?? "").trim();
     const remoteKind = String(form.get("mediaKind") ?? "").trim();
     const remoteName = String(form.get("fileName") ?? "").trim();
+    const stagedMediaId = String(form.get("mediaId") ?? "").trim();
     const spaceCard = String(form.get("spaceCard") ?? "").trim();
 
     if (!isPostKind(kind)) {
@@ -87,13 +90,14 @@ export async function POST(request: Request) {
     }
     const hasFile = file instanceof File && file.size > 0;
     const hasRemote = isBlobMediaUrl(remoteUrl) && (remoteKind === "image" || remoteKind === "video");
+    const hasStagedMedia = Boolean(stagedMediaId);
     if (body.length > 2000) {
       return NextResponse.json({ error: "O texto pode ter no máximo 2000 caracteres." }, { status: 400 });
     }
-    if (!body && !hasFile && !hasRemote) {
+    if (!body && !hasFile && !hasRemote && !hasStagedMedia) {
       return NextResponse.json({ error: "Escreva um texto ou escolha uma foto/vídeo." }, { status: 400 });
     }
-    if ((hasFile || hasRemote) && !isSpaceCard(spaceCard)) {
+    if ((hasFile || hasRemote || hasStagedMedia) && !isSpaceCard(spaceCard)) {
       return NextResponse.json({ error: "Escolha o card para essa foto ou vídeo." }, { status: 400 });
     }
     if (spaceCard && !isSpaceCard(spaceCard)) {
@@ -103,7 +107,65 @@ export async function POST(request: Request) {
     let mediaUrl: string | null = null;
     let mediaKind: string | null = null;
     let fileName: string | null = null;
-    if (hasRemote) {
+    let verifiedR2Media: {
+      id: string;
+      userId: string;
+      objectKey: string;
+      type: MediaType;
+      size: number;
+      contentType: string;
+      fileName: string;
+      url: string;
+      status: MediaStatus;
+    } | null = null;
+    if (hasStagedMedia) {
+      verifiedR2Media = await prisma.media.findUnique({
+        where: { id: stagedMediaId },
+        select: {
+          id: true,
+          userId: true,
+          objectKey: true,
+          type: true,
+          size: true,
+          contentType: true,
+          fileName: true,
+          url: true,
+          status: true,
+        },
+      }) as {
+        id: string;
+        userId: string;
+        objectKey: string;
+        type: MediaType;
+        size: number;
+        contentType: string;
+        fileName: string;
+        url: string;
+        status: MediaStatus;
+      } | null;
+      if (
+        !verifiedR2Media || verifiedR2Media.userId !== session.id ||
+        verifiedR2Media.status !== MediaStatus.PENDING ||
+        (remoteUrl && remoteUrl !== verifiedR2Media.url) ||
+        (remoteKind && remoteKind !== verifiedR2Media.type.toLowerCase())
+      ) {
+        return NextResponse.json({ error: "Upload inválido ou expirado." }, { status: 400 });
+      }
+      try {
+        const uploaded = await uploadedR2Object({ key: verifiedR2Media.objectKey });
+        if (
+          uploaded.ContentLength !== verifiedR2Media.size ||
+          uploaded.ContentType !== verifiedR2Media.contentType
+        ) {
+          return NextResponse.json({ error: "O arquivo enviado não corresponde ao upload autorizado." }, { status: 400 });
+        }
+      } catch {
+        return NextResponse.json({ error: "O upload ainda não chegou ao armazenamento." }, { status: 400 });
+      }
+      mediaUrl = verifiedR2Media.url;
+      mediaKind = verifiedR2Media.type.toLowerCase();
+      fileName = verifiedR2Media.fileName;
+    } else if (hasRemote) {
       mediaUrl = remoteUrl;
       mediaKind = remoteKind;
       fileName = remoteName || (remoteKind === "video" ? "video.mp4" : "foto.jpg");
@@ -167,19 +229,31 @@ export async function POST(request: Request) {
       }
     }
 
-    const post = await prisma.post.create({
-      data: {
-        body,
-        kind,
-        visibility,
-        location,
-        mediaUrl,
-        mediaKind,
-        fileName,
-        authorId: session.id,
-        projectId: resolvedProjectId,
-      },
-      include: postInclude,
+    const post = await prisma.$transaction(async (transaction) => {
+      const created = await transaction.post.create({
+        data: {
+          body,
+          kind,
+          visibility,
+          location,
+          mediaUrl,
+          mediaKind,
+          fileName,
+          authorId: session.id,
+          projectId: resolvedProjectId,
+        },
+      });
+      if (verifiedR2Media) {
+        const claimed = await transaction.media.updateMany({
+          where: { id: verifiedR2Media.id, userId: session.id, status: MediaStatus.PENDING },
+          data: { postId: created.id, status: MediaStatus.READY },
+        });
+        if (claimed.count !== 1) throw new Error("Este upload já foi usado ou expirou.");
+      }
+      return transaction.post.findUniqueOrThrow({
+        where: { id: created.id },
+        include: postInclude,
+      });
     });
 
     if (spaceCard) {

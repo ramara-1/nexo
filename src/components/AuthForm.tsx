@@ -23,7 +23,15 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, handle, email, password }),
       });
-      const data = await res.json();
+      const raw = await res.text();
+      let data: { error?: string } = {};
+      if (raw) {
+        try {
+          data = JSON.parse(raw) as { error?: string };
+        } catch {
+          data = { error: "O servidor retornou uma resposta inválida." };
+        }
+      }
       if (!res.ok) throw new Error(data.error ?? "Não deu certo.");
       router.push("/home");
       router.refresh();

@@ -12,9 +12,11 @@ type ProjectOption = { id: string; title: string; status: string };
 
 export function CreateForm({
   initialKind = "idea",
+  initialSpaceCard = "",
   onCreated,
 }: {
   initialKind?: PostKind;
+  initialSpaceCard?: SpaceCardId | "";
   onCreated?: (post: FeedPost) => void;
 }) {
   const [kind, setKind] = useState<PostKind>(initialKind);
@@ -22,7 +24,7 @@ export function CreateForm({
   const [location, setLocation] = useState("");
   const [visibility, setVisibility] = useState("public");
   const [file, setFile] = useState<File | null>(null);
-  const [spaceCard, setSpaceCard] = useState<SpaceCardId | "">("");
+  const [spaceCard, setSpaceCard] = useState<SpaceCardId | "">(initialSpaceCard);
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [projectId, setProjectId] = useState("");
   const [projectTitle, setProjectTitle] = useState("");
