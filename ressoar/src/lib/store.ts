@@ -331,3 +331,138 @@ export async function getBootstrap() {
   ]);
   return { products, sales, caixa, config };
 }
+
+export type OnlineOrderInput = {
+  clientName: string;
+  clientPhone: string;
+  address: string;
+  deliveryType: "ENTREGA" | "RETIRADA";
+  paymentMethod: string;
+  dueDate?: string | null;
+  items: { productId: string; qty: number }[];
+};
+
+function sanitizeText(value: unknown, max = 200): string {
+  return String(value ?? "")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .trim()
+    .slice(0, max);
+}
+
+export async function createOnlineOrder(input: OnlineOrderInput): Promise<Sale> {
+  const clientName = sanitizeText(input.clientName, 120);
+  const clientPhone = sanitizeText(input.clientPhone, 40);
+  if (!clientName || !clientPhone) {
+    throw new Error("Nome e WhatsApp são obrigatórios");
+  }
+  if (!Array.isArray(input.items) || input.items.length === 0) {
+    throw new Error("Pedido sem itens");
+  }
+  if (input.items.length > 30) {
+    throw new Error("Pedido grande demais");
+  }
+
+  const products = await getProducts();
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const lineItems: SaleItem[] = [];
+  for (const raw of input.items) {
+    const productId = sanitizeText(raw.productId, 64);
+    const qty = Math.floor(Number(raw.qty) || 0);
+    if (!productId || qty < 1 || qty > 99) {
+      throw new Error("Quantidade inválida");
+    }
+    const product = byId.get(productId);
+    if (!product) throw new Error("Produto não encontrado");
+    if (product.stock < qty) {
+      throw new Error(`Estoque insuficiente para ${product.name}`);
+    }
+    lineItems.push({
+      productId: product.id,
+      name: product.name,
+      price: product.price,
+      qty,
+    });
+  }
+
+  const config = await getConfig();
+  const deliveryType = input.deliveryType === "RETIRADA" ? "RETIRADA" : "ENTREGA";
+  const deliveryFee = deliveryType === "ENTREGA" ? config.defaultDeliveryFee : 0;
+  const address =
+    deliveryType === "ENTREGA" ? sanitizeText(input.address, 300) : "Retirada na Loja";
+  if (deliveryType === "ENTREGA" && !address) {
+    throw new Error("Endereço obrigatório para entrega");
+  }
+
+  const allowedPay = new Set([
+    "Pix",
+    "Dinheiro",
+    "Dinheiro na Entrega",
+    "Cartão de Crédito",
+    "Cartão de Débito",
+    "A Prazo / Fiado",
+  ]);
+  const paymentMethod = sanitizeText(input.paymentMethod, 40);
+  if (!allowedPay.has(paymentMethod)) {
+    throw new Error("Forma de pagamento inválida");
+  }
+
+  const today = new Date();
+  const purchaseDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  let dueDate = purchaseDate;
+  if (paymentMethod === "A Prazo / Fiado") {
+    dueDate = sanitizeText(input.dueDate, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+      throw new Error("Data de pagamento obrigatória");
+    }
+  }
+
+  const subtotal = lineItems.reduce((s, i) => s + i.price * i.qty, 0);
+  const sale: Sale = {
+    id: `ONL-${String(Date.now()).slice(-6)}`,
+    clientName,
+    clientPhone,
+    purchaseDate,
+    dueDate,
+    paidDate: null,
+    address,
+    items: lineItems,
+    subtotal,
+    deliveryFee,
+    total: subtotal + deliveryFee,
+    paymentMethod,
+    status: "PENDENTE",
+    origin: "ONLINE",
+  };
+
+  for (const item of lineItems) {
+    await sql(`update products set stock = stock - $1, updated_at = now() where id = $2`, [
+      item.qty,
+      item.productId,
+    ]);
+  }
+
+  await sql(
+    `insert into sales (
+       id, client_name, client_phone, purchase_date, due_date, paid_date,
+       address, items, subtotal, delivery_fee, total, payment_method, status, origin
+     ) values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14)`,
+    [
+      sale.id,
+      sale.clientName,
+      sale.clientPhone,
+      sale.purchaseDate,
+      sale.dueDate,
+      sale.paidDate,
+      sale.address,
+      JSON.stringify(sale.items),
+      sale.subtotal,
+      sale.deliveryFee,
+      sale.total,
+      sale.paymentMethod,
+      sale.status,
+      sale.origin,
+    ],
+  );
+
+  return sale;
+}

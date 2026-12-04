@@ -11,8 +11,10 @@ env -u DATABASE_URL npm run dev
 
 Abra `http://localhost:3456`. No topo:
 
-- **Painel da Loja** — agenda, vendas, catálogo, caixa, configurações
-- **Loja Online** — catálogo, sacola e checkout (WhatsApp)
+- **Loja Online** — catálogo, sacola e checkout (WhatsApp) — público
+- **Painel da Loja** — agenda, vendas, catálogo, caixa, configurações — exige senha (padrão inicial: `ressoar`; troque em Configurações)
+
+APIs sensíveis (`/api/state`, products/sales/caixa/config) exigem cookie de sessão do painel. Catálogo, config pública e `POST /api/orders` ficam abertos para a loja online.
 
 ## Stack
 
