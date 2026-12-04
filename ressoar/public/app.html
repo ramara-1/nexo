@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ressoar Body Splash — Gestão, Agenda & Loja Online</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Playfair Display -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        noir: {
+                            950: '#0b090d',
+                            900: '#130f17',
+                            850: '#1b1521',
+                            800: '#261e2e',
+                        },
+                        rosebrand: {
+                            400: '#f472b6',
+                            500: '#ec4899',
+                            600: '#db2777',
+                        },
+                        gold: {
+                            300: '#fde047',
+                            400: '#facc15',
+                            500: '#eab308',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0b090d; }
+        ::-webkit-scrollbar-thumb { background: #362942; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #ec4899; }
+
+        /* Smooth fade transitions */
+        .fade-in { animation: fadeIn 0.25s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-noir-950 text-slate-100 font-sans antialiased selection:bg-rosebrand-500 selection:text-white min-h-screen flex flex-col">
+
+    <!-- Toast Notifications Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== TOP BAR: MODE SWITCHER ==================== -->
+    <header class="sticky top-0 z-40 bg-noir-900/95 backdrop-blur-md border-b border-noir-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-rosebrand-500 via-fuchsia-600 to-amber-400 p-[1.5px] shadow-lg shadow-rosebrand-500/20">
+                    <div class="w-full h-full bg-noir-950 rounded-[14px] flex items-center justify-center">
+                        <i data-lucide="sparkles" class="w-5 h-5 text-rosebrand-400"></i>
+                    </div>
+                </div>
+                <div>
+                    <h1 class="font-serif font-bold text-lg sm:text-xl tracking-wide text-white leading-none">
+                        Ressoar <span class="text-rosebrand-400 italic font-normal">Body Splash</span>
+                    </h1>
+                    <p class="text-[11px] text-amber-300/80 tracking-wider uppercase mt-0.5 hidden sm:block">Perfumaria & Gestão</p>
+                </div>
+            </div>
+
+            <!-- Mode Toggle Pills (Admin vs Customer Storefront) -->
+            <div class="flex items-center bg-noir-950 p-1 rounded-2xl border border-noir-800 shadow-inner">
+                <button id="mode-btn-admin" onclick="switchAppMode('admin')"
+                    class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-gradient-to-r from-rosebrand-600 to-fuchsia-600 text-white shadow-md">
+                    <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                    <span>Painel da Loja</span>
+                </button>
+                <button id="mode-btn-store" onclick="switchAppMode('store')"
+                    class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+                    <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                    <span>Loja Online</span>
+                    <span id="store-bag-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold bg-amber-400 text-noir-950 rounded-full">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================================================= -->
+    <!-- MODE 1: PAINEL DA LOJA (ADMIN)                                            -->
+    <!-- ========================================================================= -->
+    <div id="app-admin-mode" class="flex-1 flex flex-col">
+        
+        <!-- Sub-Navigation Tabs -->
+        <nav class="bg-noir-900/60 border-b border-noir-800 overflow-x-auto">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 sm:gap-2 py-2.5">
+                <button onclick="switchAdminTab('agenda')" data-tab="agenda"
+                    class="admin-tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all bg-rosebrand-500/15 text-rosebrand-400 border border-rosebrand-500/30">
+                    <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+                    <span>Agenda & Recebimentos</span>
+                    <span id="badge-pending-count" class="px-2 py-0.5 text-[11px] rounded-full bg-amber-400/20 text-amber-300 font-bold">0</span>
+                </button>
+                <button onclick="switchAdminTab('vendas')" data-tab="vendas"
+                    class="admin-tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap text-slate-400 hover:text-white hover:bg-noir-800/60 transition-all">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Nova Venda / Pedidos</span>
+                </button>
+                <button onclick="switchAdminTab('catalogo')" data-tab="catalogo"
+                    class="admin-tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap text-slate-400 hover:text-white hover:bg-noir-800/60 transition-all">
+                    <i data-lucide="spray-can" class="w-4 h-4"></i>
+                    <span>Catálogo & Fotos</span>
+                </button>
+                <button onclick="switchAdminTab('caixa')" data-tab="caixa"
+                    class="admin-tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap text-slate-400 hover:text-white hover:bg-noir-800/60 transition-all">
+                    <i data-lucide="wallet" class="w-4 h-4"></i>
+                    <span>Controle de Caixa</span>
+                </button>
+                <button onclick="switchAdminTab('config')" data-tab="config"
+                    class="admin-tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap text-slate-400 hover:text-white hover:bg-noir-800/60 transition-all">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span>Configurações</span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- Main Admin Container -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+            <!-- KPI Summary Strip (Always visible in Admin) -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="p-4 rounded-2xl bg-noir-900 border border-noir-800">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                        <span>Saldo em Caixa (Dinheiro/Pago)</span>
+                        <i data-lucide="banknote" class="w-4 h-4 text-emerald-400"></i>
+                    </div>
+                    <p id="kpi-caixa-saldo" class="text-xl sm:text-2xl font-bold text-emerald-400">R$ 0,00</p>
+                    <p id="kpi-caixa-status" class="text-[11px] text-slate-500 mt-0.5">Caixa Fechado</p>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-noir-900 border border-noir-800">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                        <span>A Receber (Vendas a Prazo)</span>
+                        <i data-lucide="calendar-heart" class="w-4 h-4 text-amber-400"></i>
+                    </div>
+                    <p id="kpi-a-receber" class="text-xl sm:text-2xl font-bold text-amber-300">R$ 0,00</p>
+                    <p id="kpi-a-receber-qtd" class="text-[11px] text-slate-500 mt-0.5">0 clientes pendentes</p>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-noir-900 border border-noir-800">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                        <span>Total Vendido (Geral)</span>
+                        <i data-lucide="sparkles" class="w-4 h-4 text-rosebrand-400"></i>
+                    </div>
+                    <p id="kpi-total-vendido" class="text-xl sm:text-2xl font-bold text-white">R$ 0,00</p>
+                    <p id="kpi-total-vendas-qtd" class="text-[11px] text-slate-500 mt-0.5">0 pedidos registrados</p>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-noir-900 border border-noir-800">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                        <span>Taxas de Entrega</span>
+                        <i data-lucide="truck" class="w-4 h-4 text-fuchsia-400"></i>
+                    </div>
+                    <p id="kpi-total-entrega" class="text-xl sm:text-2xl font-bold text-fuchsia-300">R$ 0,00</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Acumulado em entregas</p>
+                </div>
+            </div>
+
+            <!-- ==================== TAB A: AGENDA & RECEBIMENTOS ==================== -->
+            <section id="tab-agenda" class="admin-section space-y-6 fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-serif font-bold text-white">Agenda de Recebimentos & Vendas</h2>
+                        <p class="text-xs sm:text-sm text-slate-400">Controle prazos combinados, cobranças e dê baixa quando o cliente pagar</p>
+                    </div>
+                    <button onclick="switchAdminTab('vendas')" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-rosebrand-500 to-fuchsia-600 hover:opacity-95 text-white font-semibold text-sm flex items-center gap-2 self-start sm:self-auto shadow-lg shadow-rosebrand-500/20">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Registrar Venda
+                    </button>
+                </div>
+
+                <!-- Filters & Search -->
+                <div class="flex flex-col md:flex-row gap-3 bg-noir-900 p-4 rounded-2xl border border-noir-800">
+                    <div class="flex flex-wrap gap-2 flex-1">
+                        <button onclick="setAgendaFilter('TODOS')" data-agfilter="TODOS" class="ag-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-rosebrand-500 text-white">
+                            Todos
+                        </button>
+                        <button onclick="setAgendaFilter('PENDENTE')" data-agfilter="PENDENTE" class="ag-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-noir-850 text-slate-300 hover:bg-noir-800">
+                            A Prazo / Pendentes
+                        </button>
+                        <button onclick="setAgendaFilter('ATRASADO')" data-agfilter="ATRASADO" class="ag-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-noir-850 text-rose-400 hover:bg-noir-800">
+                            Atrasados
+                        </button>
+                        <button onclick="setAgendaFilter('HOJE')" data-agfilter="HOJE" class="ag-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-noir-850 text-amber-300 hover:bg-noir-800">
+                            Vence Hoje
+                        </button>
+                        <button onclick="setAgendaFilter('PAGO')" data-agfilter="PAGO" class="ag-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-noir-850 text-emerald-400 hover:bg-noir-800">
+                            Pagos
+                        </button>
+                    </div>
+                    <div class="relative w-full md:w-72">
+                        <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="agenda-search" oninput="renderAgendaList()" placeholder="Buscar cliente ou fragrância..."
+                            class="w-full pl-10 pr-4 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-rosebrand-500">
+                    </div>
+                </div>
+
+                <!-- Agenda Cards List -->
+                <div id="agenda-cards-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Rendered dynamically -->
+                </div>
+            </section>
+
+            <!-- ==================== TAB B: NOVA VENDA / LANÇAMENTO ==================== -->
+            <section id="tab-vendas" class="admin-section hidden space-y-6 fade-in">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-serif font-bold text-white">Registrar Nova Venda</h2>
+                    <p class="text-xs sm:text-sm text-slate-400">Anote vendas à vista ou a prazo com data de recebimento e taxa de entrega</p>
+                </div>
+
+                <form id="admin-sale-form" onsubmit="handleAdminCreateSale(event)" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Left 2 Cols: Customer, Dates & Products -->
+                    <div class="lg:col-span-2 space-y-6">
+                        <!-- Customer Info Card -->
+                        <div class="p-5 rounded-2xl bg-noir-900 border border-noir-800 space-y-4">
+                            <h3 class="font-semibold text-white flex items-center gap-2 text-sm">
+                                <i data-lucide="user" class="w-4 h-4 text-rosebrand-400"></i>
+                                <span>Dados da Cliente & Datas</span>
+                            </h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-400 mb-1">Nome do Cliente *</label>
+                                    <input type="text" id="sale-client-name" required placeholder="Ex: Mariana Silva"
+                                        class="w-full px-3.5 py-2.5 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-400 mb-1">WhatsApp / Telefone (Opcional)</label>
+                                    <input type="text" id="sale-client-phone" placeholder="Ex: (88) 99999-9999"
+                                        class="w-full px-3.5 py-2.5 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-400 mb-1">Data da Compra *</label>
+                                    <input type="date" id="sale-date" required
+                                        class="w-full px-3.5 py-2.5 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-amber-300 mb-1">Data de Recebimento / Vencimento *</label>
+                                    <input type="date" id="sale-due-date" required
+                                        class="w-full px-3.5 py-2.5 bg-noir-950 border border-amber-500/40 rounded-xl text-sm text-white focus:outline-none focus:border-amber-400">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1">Endereço / Observação da Entrega</label>
+                                <input type="text" id="sale-address" placeholder="Rua, número, bairro ou 'Retirada no local'"
+                                    class="w-full px-3.5 py-2.5 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                            </div>
+                        </div>
+
+                        <!-- Select Body Splashes Card -->
+                        <div class="p-5 rounded-2xl bg-noir-900 border border-noir-800 space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-semibold text-white flex items-center gap-2 text-sm">
+                                    <i data-lucide="spray-can" class="w-4 h-4 text-rosebrand-400"></i>
+                                    <span>Selecionar Body Splashes</span>
+                                </h3>
+                                <span class="text-xs text-slate-400">Clique para adicionar ao pedido</span>
+                            </div>
+
+                            <div id="admin-sale-products-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <!-- Rendered dynamically -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Col: Summary, Delivery Fee & Payment Status -->
+                    <div class="space-y-6">
+                        <div class="p-5 rounded-2xl bg-noir-900 border border-noir-800 space-y-5 sticky top-20">
+                            <h3 class="font-semibold text-white flex items-center gap-2 text-sm border-b border-noir-800 pb-3">
+                                <i data-lucide="shopping-bag" class="w-4 h-4 text-amber-400"></i>
+                                <span>Resumo do Pedido</span>
+                            </h3>
+
+                            <!-- Selected Items List -->
+                            <div id="admin-sale-cart" class="space-y-2.5 max-h-56 overflow-y-auto">
+                                <!-- Rendered dynamically -->
+                            </div>
+
+                            <!-- Delivery Fee -->
+                            <div class="pt-3 border-t border-noir-800 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                                        <i data-lucide="truck" class="w-3.5 h-3.5 text-fuchsia-400"></i>
+                                        <span>Taxa de Entrega (R$)</span>
+                                    </label>
+                                    <div class="flex gap-1">
+                                        <button type="button" onclick="setAdminDeliveryFee(0)" class="px-2 py-0.5 text-[10px] rounded bg-noir-800 text-slate-300 hover:bg-noir-700">Grátis</button>
+                                        <button type="button" onclick="applyDefaultDeliveryFee()" class="px-2 py-0.5 text-[10px] rounded bg-noir-800 text-amber-300 hover:bg-noir-700">Padrão</button>
+                                    </div>
+                                </div>
+                                <input type="number" id="sale-delivery-fee" value="0" min="0" step="0.01" oninput="updateAdminSaleTotals()"
+                                    class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-right font-semibold text-white focus:outline-none focus:border-rosebrand-500">
+                            </div>
+
+                            <!-- Totals -->
+                            <div class="space-y-1.5 text-sm pt-2 border-t border-noir-800">
+                                <div class="flex justify-between text-slate-400 text-xs">
+                                    <span>Subtotal Produtos:</span>
+                                    <span id="admin-sale-subtotal">R$ 0,00</span>
+                                </div>
+                                <div class="flex justify-between text-slate-400 text-xs">
+                                    <span>Taxa de Entrega:</span>
+                                    <span id="admin-sale-delivery-display">R$ 0,00</span>
+                                </div>
+                                <div class="flex justify-between items-baseline pt-2">
+                                    <span class="font-bold text-white">Total Final:</span>
+                                    <span id="admin-sale-total" class="text-2xl font-bold text-rosebrand-400">R$ 0,00</span>
+                                </div>
+                            </div>
+
+                            <!-- Payment Method & Status -->
+                            <div class="space-y-3 pt-3 border-t border-noir-800">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-400 mb-1">Forma de Pagamento</label>
+                                    <select id="sale-payment-method" onchange="onAdminPaymentMethodChange()"
+                                        class="w-full px-3 py-2.5 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                                        <option value="Pix">Pix</option>
+                                        <option value="Dinheiro">Dinheiro</option>
+                                        <option value="Cartão de Crédito">Cartão de Crédito</option>
+                                        <option value="Cartão de Débito">Cartão de Débito</option>
+                                        <option value="A Prazo / Fiado">A Prazo / Fiado</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Status do Pagamento</label>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <label class="cursor-pointer">
+                                            <input type="radio" name="sale-status" value="PAGO" checked class="peer sr-only">
+                                            <div class="p-2.5 rounded-xl border border-noir-800 bg-noir-950 peer-checked:bg-emerald-500/15 peer-checked:border-emerald-500 peer-checked:text-emerald-400 text-slate-400 text-xs font-semibold text-center transition-all">
+                                                Pago (Entra no Caixa)
+                                            </div>
+                                        </label>
+                                        <label class="cursor-pointer">
+                                            <input type="radio" name="sale-status" value="PENDENTE" class="peer sr-only">
+                                            <div class="p-2.5 rounded-xl border border-noir-800 bg-noir-950 peer-checked:bg-amber-500/15 peer-checked:border-amber-500 peer-checked:text-amber-300 text-slate-400 text-xs font-semibold text-center transition-all">
+                                                Pendente / A Prazo
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-rosebrand-500 to-fuchsia-600 hover:opacity-95 text-white font-bold text-sm shadow-lg shadow-rosebrand-500/25 transition-all flex items-center justify-center gap-2">
+                                <i data-lucide="check-circle" class="w-5 h-5"></i>
+                                <span>Salvar Venda</span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <!-- ==================== TAB C: CATÁLOGO & FOTOS ==================== -->
+            <section id="tab-catalogo" class="admin-section hidden space-y-6 fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-serif font-bold text-white">Catálogo de Body Splash</h2>
+                        <p class="text-xs sm:text-sm text-slate-400">Adicione fotos reais dos seus frascos, notas olfativas, preços e controle o estoque</p>
+                    </div>
+                    <button onclick="openProductModal()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-rosebrand-500 to-fuchsia-600 text-white font-semibold text-sm flex items-center gap-2 self-start sm:self-auto shadow-lg shadow-rosebrand-500/20">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Novo Body Splash
+                    </button>
+                </div>
+
+                <div id="admin-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <!-- Rendered dynamically -->
+                </div>
+            </section>
+
+            <!-- ==================== TAB D: CONTROLE DE CAIXA ==================== -->
+            <section id="tab-caixa" class="admin-section hidden space-y-6 fade-in">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-serif font-bold text-white">Controle de Caixa</h2>
+                    <p class="text-xs sm:text-sm text-slate-400">Gerencie entradas, sangrias, suprimentos e o fechamento do seu caixa</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Open / Close Register Card -->
+                    <div class="p-6 rounded-2xl bg-noir-900 border border-noir-800 flex flex-col justify-between space-y-5">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <span class="text-sm font-semibold text-white">Status do Caixa</span>
+                                <span id="caixa-status-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                                    FECHADO
+                                </span>
+                            </div>
+
+                            <div id="caixa-active-details" class="hidden space-y-2.5 bg-noir-950 p-4 rounded-xl border border-noir-800 text-xs">
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">Aberto em:</span>
+                                    <span id="caixa-opened-at" class="text-white font-medium">-</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">Saldo Inicial:</span>
+                                    <span id="caixa-initial-val" class="text-emerald-400 font-semibold">R$ 0,00</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">(+) Vendas Pagas:</span>
+                                    <span id="caixa-paid-sales" class="text-emerald-400 font-semibold">R$ 0,00</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">(+) Suprimentos:</span>
+                                    <span id="caixa-suprimentos-val" class="text-teal-400 font-semibold">R$ 0,00</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">(-) Sangrias:</span>
+                                    <span id="caixa-sangrias-val" class="text-rose-400 font-semibold">R$ 0,00</span>
+                                </div>
+                                <div class="flex justify-between pt-2 border-t border-noir-800 text-sm font-bold">
+                                    <span class="text-white">Saldo Atual em Caixa:</span>
+                                    <span id="caixa-current-total" class="text-emerald-400">R$ 0,00</span>
+                                </div>
+                            </div>
+
+                            <!-- Open Register Form -->
+                            <form id="form-open-caixa" onsubmit="handleOpenCaixa(event)" class="space-y-4 mt-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-400 mb-1">Valor Inicial em Caixa (R$)</label>
+                                    <input type="number" id="open-caixa-amount" required min="0" step="0.01" value="0.00"
+                                        class="w-full px-3.5 py-2.5 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500">
+                                </div>
+                                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-noir-950 font-bold text-sm transition-colors flex items-center justify-center gap-2">
+                                    <i data-lucide="unlock" class="w-4 h-4"></i> Abrir Caixa Agora
+                                </button>
+                            </form>
+                        </div>
+
+                        <div id="caixa-close-wrapper" class="hidden pt-3 border-t border-noir-800">
+                            <button onclick="handleCloseCaixa()" class="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 font-semibold text-xs transition-colors flex items-center justify-center gap-2">
+                                <i data-lucide="lock" class="w-4 h-4"></i> Fechar Caixa do Dia
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Sangria Card -->
+                    <div class="p-6 rounded-2xl bg-noir-900 border border-noir-800 space-y-4">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2.5 rounded-xl bg-rose-500/10 text-rose-400">
+                                <i data-lucide="arrow-up-right" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold text-white text-sm">Registrar Sangria (Saída)</h3>
+                                <p class="text-xs text-slate-400">Retirada de dinheiro ou pagamento de despesa</p>
+                            </div>
+                        </div>
+                        <form onsubmit="handleCaixaMovement(event, 'SANGRIA')" class="space-y-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Valor (R$)</label>
+                                <input type="number" id="sangria-amount" required min="0.01" step="0.01" placeholder="0,00"
+                                    class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rose-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Motivo</label>
+                                <input type="text" id="sangria-reason" required placeholder="Ex: Compra de embalagens, motoboy..."
+                                    class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rose-500">
+                            </div>
+                            <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-xs transition-colors">
+                                Confirmar Retirada
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Suprimento Card -->
+                    <div class="p-6 rounded-2xl bg-noir-900 border border-noir-800 space-y-4">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2.5 rounded-xl bg-teal-500/10 text-teal-400">
+                                <i data-lucide="arrow-down-left" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold text-white text-sm">Registrar Suprimento (Entrada)</h3>
+                                <p class="text-xs text-slate-400">Adicionar troco ou aporte no caixa</p>
+                            </div>
+                        </div>
+                        <form onsubmit="handleCaixaMovement(event, 'SUPRIMENTO')" class="space-y-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Valor (R$)</label>
+                                <input type="number" id="suprimento-amount" required min="0.01" step="0.01" placeholder="0,00"
+                                    class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-teal-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Descrição</label>
+                                <input type="text" id="suprimento-reason" required placeholder="Ex: Troco inicial, reforço de caixa..."
+                                    class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-teal-500">
+                            </div>
+                            <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-500 hover:bg-teal-600 text-noir-950 font-semibold text-xs transition-colors">
+                                Confirmar Entrada
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Cash Flow Ledger -->
+                <div class="p-6 rounded-2xl bg-noir-900 border border-noir-800 space-y-4">
+                    <h3 class="font-semibold text-white text-sm">Extrato de Movimentações do Caixa</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-noir-800 text-xs text-slate-400">
+                                    <th class="pb-3 font-medium">Data</th>
+                                    <th class="pb-3 font-medium">Tipo</th>
+                                    <th class="pb-3 font-medium">Descrição / Cliente</th>
+                                    <th class="pb-3 font-medium">Pagamento</th>
+                                    <th class="pb-3 font-medium text-right">Valor</th>
+                                </tr>
+                            </thead>
+                            <tbody id="caixa-ledger-table" class="divide-y divide-noir-800/70 text-xs sm:text-sm">
+                                <!-- Rendered dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== TAB E: CONFIGURAÇÕES DA LOJA ==================== -->
+            <section id="tab-config" class="admin-section hidden max-w-2xl space-y-6 fade-in">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-serif font-bold text-white">Configurações da Loja</h2>
+                    <p class="text-xs sm:text-sm text-slate-400">Personalize a taxa de entrega padrão e o WhatsApp para receber pedidos da Loja Online</p>
+                </div>
+
+                <form onsubmit="saveStoreSettings(event)" class="p-6 rounded-2xl bg-noir-900 border border-noir-800 space-y-5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Nome da Sua Loja / Marca</label>
+                        <input type="text" id="cfg-store-name" required
+                            class="w-full px-3.5 py-2.5 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">WhatsApp da Loja (com DDD)</label>
+                            <input type="text" id="cfg-store-whatsapp" placeholder="5588999999999"
+                                class="w-full px-3.5 py-2.5 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                            <p class="text-[11px] text-slate-500 mt-1">Somente números (Ex: 5588999999999) para receber pedidos online.</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Taxa de Entrega Padrão (R$)</label>
+                            <input type="number" id="cfg-delivery-fee" min="0" step="0.01" required
+                                class="w-full px-3.5 py-2.5 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                            <p class="text-[11px] text-slate-500 mt-1">Valor cobrado automaticamente quando o cliente pedir entrega.</p>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-noir-800 flex justify-end">
+                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-rosebrand-500 to-fuchsia-600 text-white font-bold text-sm shadow-lg shadow-rosebrand-500/20">
+                            Salvar Configurações
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODE 2: LOJA ONLINE (VISÃO DO CLIENTE)                                    -->
+    <!-- ========================================================================= -->
+    <div id="app-store-mode" class="hidden flex-1 flex flex-col fade-in">
+        
+        <!-- Storefront Hero Banner -->
+        <div class="relative overflow-hidden bg-gradient-to-r from-noir-900 via-fuchsia-950/40 to-noir-900 border-b border-noir-800">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col md:flex-row items-center justify-between gap-6">
+                <div class="space-y-3 text-center md:text-left max-w-xl">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rosebrand-500/15 border border-rosebrand-500/30 text-rosebrand-300 text-xs font-medium">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i> Coleção Exclusiva
+                    </span>
+                    <h2 id="storefront-hero-title" class="text-3xl sm:text-4xl font-serif font-bold text-white leading-tight">
+                        Fragrâncias que encantam e marcam presença
+                    </h2>
+                    <p class="text-sm text-slate-300">
+                        Escolha seus Body Splashes favoritos, informe seu endereço e finalize seu pedido online com entrega rápida ou retirada.
+                    </p>
+                </div>
+
+                <!-- Floating Bag Summary Button -->
+                <button onclick="openStoreCheckoutDrawer()" class="px-6 py-4 rounded-2xl bg-gradient-to-r from-rosebrand-500 to-fuchsia-600 hover:opacity-95 text-white shadow-xl shadow-rosebrand-500/25 flex items-center gap-4 transition-transform active:scale-95">
+                    <div class="relative">
+                        <i data-lucide="shopping-bag" class="w-6 h-6"></i>
+                        <span id="hero-bag-count" class="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-amber-400 text-noir-950 font-bold text-xs flex items-center justify-center">0</span>
+                    </div>
+                    <div class="text-left">
+                        <p class="text-xs text-rose-100">Minha Sacola</p>
+                        <p id="hero-bag-total" class="text-base font-bold">R$ 0,00</p>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Storefront Catalog Grid -->
+        <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-serif font-bold text-white">Nossas Fragrâncias</h3>
+                <span id="store-delivery-info-pill" class="text-xs px-3 py-1.5 rounded-xl bg-noir-900 border border-noir-800 text-amber-300 flex items-center gap-1.5">
+                    <i data-lucide="truck" class="w-3.5 h-3.5"></i> Taxa de entrega: R$ 7,00
+                </span>
+            </div>
+
+            <div id="storefront-products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Rendered dynamically -->
+            </div>
+        </main>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL 1: CADASTRO / EDIÇÃO DE BODY SPLASH (COM UPLOAD DE FOTO)            -->
+    <!-- ========================================================================= -->
+    <div id="product-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-noir-900 border border-noir-800 rounded-2xl w-full max-w-lg p-6 space-y-5 shadow-2xl my-auto">
+            <div class="flex items-center justify-between border-b border-noir-800 pb-3">
+                <h3 id="product-modal-title" class="text-lg font-serif font-bold text-white">Novo Body Splash</h3>
+                <button onclick="closeProductModal()" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="product-form" onsubmit="saveProduct(event)" class="space-y-4">
+                <input type="hidden" id="prod-id">
+                <input type="hidden" id="prod-image-base64">
+
+                <!-- Photo Upload Preview & Controls -->
+                <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-noir-950 border border-noir-800">
+                    <div id="prod-photo-preview" class="w-20 h-20 rounded-xl bg-gradient-to-br from-rosebrand-500/30 to-amber-400/20 border border-noir-800 flex items-center justify-center overflow-hidden shrink-0">
+                        <i data-lucide="image" class="w-7 h-7 text-rosebrand-400"></i>
+                    </div>
+                    <div class="flex-1 space-y-2">
+                        <label class="block text-xs font-semibold text-white">Foto do Body Splash</label>
+                        <div class="flex flex-wrap gap-2">
+                            <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-rosebrand-500/20 hover:bg-rosebrand-500/30 border border-rosebrand-500/40 text-rosebrand-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Escolher Foto
+                                <input type="file" id="prod-photo-input" accept="image/*" onchange="handleProductImageUpload(event)" class="hidden">
+                            </label>
+                            <button type="button" onclick="clearProductImage()" class="px-2.5 py-1.5 rounded-lg bg-noir-800 hover:bg-noir-700 text-slate-400 text-xs">
+                                Remover
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-500">Envie uma foto do seu celular ou computador.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Nome da Fragrância *</label>
+                        <input type="text" id="prod-name" required placeholder="Ex: Vanilla Kiss"
+                            class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Volume</label>
+                        <input type="text" id="prod-volume" value="200ml" placeholder="200ml"
+                            class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Notas Olfativas / Descrição</label>
+                    <input type="text" id="prod-notes" placeholder="Ex: Baunilha cremosa, caramelo suave e toque floral"
+                        class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Preço de Venda (R$) *</label>
+                        <input type="number" id="prod-price" required min="0.01" step="0.01" placeholder="45,00"
+                            class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Estoque Atual *</label>
+                        <input type="number" id="prod-stock" required min="0" step="1" placeholder="10"
+                            class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-noir-800">
+                    <button type="button" onclick="closeProductModal()" class="px-4 py-2 rounded-xl bg-noir-800 text-slate-300 text-sm font-medium">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-gradient-to-r from-rosebrand-500 to-fuchsia-600 text-white text-sm font-bold">
+                        Salvar Produto
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL 2: DAR BAIXA / RECEBER PAGAMENTO A PRAZO                            -->
+    <!-- ========================================================================= -->
+    <div id="settle-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-noir-900 border border-noir-800 rounded-2xl w-full max-w-md p-6 space-y-5 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-noir-800 pb-3">
+                <h3 class="text-lg font-serif font-bold text-white">Confirmar Recebimento</h3>
+                <button onclick="closeSettleModal()" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-4 rounded-xl bg-noir-950 border border-noir-800 space-y-1.5 text-sm">
+                <p class="text-slate-400 text-xs">Cliente</p>
+                <p id="settle-client-name" class="font-bold text-white text-base">-</p>
+                <div class="flex justify-between pt-2 border-t border-noir-800">
+                    <span class="text-slate-400">Valor a Receber:</span>
+                    <span id="settle-amount" class="font-bold text-emerald-400 text-lg">R$ 0,00</span>
+                </div>
+            </div>
+
+            <form onsubmit="confirmSettlePayment(event)" class="space-y-4">
+                <input type="hidden" id="settle-sale-id">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Data do Recebimento</label>
+                    <input type="date" id="settle-date" required
+                        class="w-full px-3.5 py-2.5 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Forma como o cliente pagou</label>
+                    <select id="settle-method" class="w-full px-3.5 py-2.5 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500">
+                        <option value="Pix">Pix</option>
+                        <option value="Dinheiro">Dinheiro</option>
+                        <option value="Cartão de Crédito">Cartão de Crédito</option>
+                        <option value="Cartão de Débito">Cartão de Débito</option>
+                    </select>
+                </div>
+                <p class="text-xs text-emerald-400/90 bg-emerald-500/10 border border-emerald-500/20 p-3 rounded-xl">
+                    Ao confirmar, o status mudará para <strong>Pago</strong> e o valor entrará automaticamente no seu <strong>Controle de Caixa</strong>.
+                </p>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeSettleModal()" class="px-4 py-2.5 rounded-xl bg-noir-800 text-slate-300 text-sm font-medium">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-noir-950 text-sm font-bold flex items-center gap-1.5">
+                        <i data-lucide="check" class="w-4 h-4"></i> Confirmar Pagamento
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL 3: CHECKOUT DA LOJA ONLINE (VISÃO DO CLIENTE)                       -->
+    <!-- ========================================================================= -->
+    <div id="store-checkout-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-noir-900 border border-noir-800 rounded-2xl w-full max-w-lg p-6 space-y-5 shadow-2xl my-auto">
+            <div class="flex items-center justify-between border-b border-noir-800 pb-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="shopping-bag" class="w-5 h-5 text-rosebrand-400"></i>
+                    <h3 class="text-lg font-serif font-bold text-white">Finalizar Pedido Online</h3>
+                </div>
+                <button onclick="closeStoreCheckoutDrawer()" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Bag Items -->
+            <div id="store-bag-items" class="space-y-2.5 max-h-48 overflow-y-auto pr-1">
+                <!-- Rendered dynamically -->
+            </div>
+
+            <!-- Customer Checkout Form -->
+            <form id="store-checkout-form" onsubmit="submitOnlineOrder(event)" class="space-y-4 pt-3 border-t border-noir-800">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Seu Nome Completo *</label>
+                        <input type="text" id="cust-name" required placeholder="Digite seu nome"
+                            class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Seu WhatsApp *</label>
+                        <input type="text" id="cust-phone" required placeholder="(88) 99999-9999"
+                            class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                    </div>
+                </div>
+
+                <!-- Delivery vs Pickup -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">Opção de Recebimento</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="cust-delivery-type" value="ENTREGA" checked onchange="updateStoreCheckoutTotals()" class="peer sr-only">
+                            <div class="p-2.5 rounded-xl border border-noir-800 bg-noir-950 peer-checked:bg-rosebrand-500/15 peer-checked:border-rosebrand-500 peer-checked:text-rosebrand-300 text-slate-400 text-xs font-semibold text-center">
+                                Entrega (+ <span id="checkout-fee-label">R$ 7,00</span>)
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="cust-delivery-type" value="RETIRADA" onchange="updateStoreCheckoutTotals()" class="peer sr-only">
+                            <div class="p-2.5 rounded-xl border border-noir-800 bg-noir-950 peer-checked:bg-emerald-500/15 peer-checked:border-emerald-500 peer-checked:text-emerald-300 text-slate-400 text-xs font-semibold text-center">
+                                Retirar (Grátis)
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="cust-address-wrapper">
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Endereço para Entrega *</label>
+                    <input type="text" id="cust-address" required placeholder="Rua, número, bairro e ponto de referência"
+                        class="w-full px-3.5 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                </div>
+
+                <!-- Payment Option -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Forma de Pagamento *</label>
+                        <select id="cust-payment" onchange="toggleCustDueDateField()"
+                            class="w-full px-3 py-2 bg-noir-950 border border-noir-800 rounded-xl text-sm text-white focus:outline-none focus:border-rosebrand-500">
+                            <option value="Pix">Pix</option>
+                            <option value="Dinheiro">Dinheiro na Entrega</option>
+                            <option value="Cartão de Crédito">Cartão de Crédito</option>
+                            <option value="Cartão de Débito">Cartão de Débito</option>
+                            <option value="A Prazo / Fiado">A Prazo / Combinar Data</option>
+                        </select>
+                    </div>
+                    <div id="cust-due-date-wrapper" class="hidden">
+                        <label class="block text-xs font-medium text-amber-300 mb-1">Data Combinada p/ Pagar *</label>
+                        <input type="date" id="cust-due-date"
+                            class="w-full px-3 py-2 bg-noir-950 border border-amber-500/40 rounded-xl text-sm text-white focus:outline-none focus:border-amber-400">
+                    </div>
+                </div>
+
+                <!-- Totals Box -->
+                <div class="p-3.5 rounded-xl bg-noir-950 border border-noir-800 space-y-1 text-xs">
+                    <div class="flex justify-between text-slate-400">
+                        <span>Produtos:</span>
+                        <span id="store-checkout-sub">R$ 0,00</span>
+                    </div>
+                    <div class="flex justify-between text-slate-400">
+                        <span>Taxa de Entrega:</span>
+                        <span id="store-checkout-fee">R$ 0,00</span>
+                    </div>
+                    <div class="flex justify-between text-base font-bold text-white pt-1.5 border-t border-noir-800">
+                        <span>Total do Pedido:</span>
+                        <span id="store-checkout-total" class="text-rosebrand-400">R$ 0,00</span>
+                    </div>
+                </div>
+
+                <button type="submit" id="store-submit-btn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-rosebrand-500 to-fuchsia-600 hover:opacity-95 text-white font-bold text-sm shadow-lg shadow-rosebrand-500/25 flex items-center justify-center gap-2">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    <span>Confirmar Pedido & Enviar WhatsApp</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- JAVASCRIPT LOGIC                                                          -->
+    <!-- ========================================================================= -->
+    <script>
+        // --- 1. DEFAULT DATA ---
+        const DEFAULT_PRODUCTS = [
+            {
+                id: 'bs1',
+                name: 'Vanilla Kiss',
+                volume: '200ml',
+                notes: 'Baunilha cremosa de Madagascar, caramelo suave e toque quente de âmbar.',
+                price: 49.90,
+                stock: 15,
+                image: '',
+                gradient: 'from-amber-500/30 via-rose-500/20 to-noir-900'
+            },
+            {
+                id: 'bs2',
+                name: 'Morango & Chantilly',
+                volume: '200ml',
+                notes: 'Morangos silvestres frescos envolvidos em creme doce e açúcar cristal.',
+                price: 45.00,
+                stock: 12,
+                image: '',
+                gradient: 'from-rose-600/35 via-pink-500/20 to-noir-900'
+            },
+            {
+                id: 'bs3',
+                name: 'Flor de Cerejeira',
+                volume: '200ml',
+                notes: 'Pétalas delicadas de sakura, pêra suculenta e almíscar branco.',
+                price: 52.00,
+                stock: 10,
+                image: '',
+                gradient: 'from-fuchsia-500/30 via-pink-400/20 to-noir-900'
+            },
+            {
+                id: 'bs4',
+                name: 'Coco & Baunilha Solar',
+                volume: '250ml',
+                notes: 'Água de coco gelada, flores brancas tropicais e baunilha dourada.',
+                price: 55.00,
+                stock: 8,
+                image: '',
+                gradient: 'from-yellow-500/25 via-amber-500/20 to-noir-900'
+            }
+        ];
+
+        let state = {
+            products: [],
+            sales: [],
+            caixa: {
+                isOpen: false,
+                openedAt: null,
+                initialAmount: 0,
+                movements: [] // { id, type: 'SANGRIA'|'SUPRIMENTO', amount, reason, date }
+            },
+            config: {
+                storeName: 'Ressoar Body Splash',
+                whatsapp: '5588999999999',
+                defaultDeliveryFee: 7.00
+            },
+            adminSaleCart: [], // { productId, name, price, qty }
+            storeBag: [],      // { productId, name, price, qty }
+            agendaFilter: 'TODOS'
+        };
+
+        
+        // --- 2. PERSISTENCE HELPERS (API / Postgres) ---
+        async function apiPut(path, body) {
+            const res = await fetch(path, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || ('Falha ao salvar: ' + path));
+            }
+        }
+
+        async function loadAllData() {
+            try {
+                const res = await fetch('/api/state', { cache: 'no-store' });
+                if (!res.ok) throw new Error('Falha ao carregar estado');
+                const data = await res.json();
+                state.products = Array.isArray(data.products) ? data.products : [...DEFAULT_PRODUCTS];
+                state.sales = Array.isArray(data.sales) ? data.sales : [];
+                if (data.caixa) state.caixa = { ...state.caixa, ...data.caixa, movements: data.caixa.movements || [] };
+                if (data.config) state.config = { ...state.config, ...data.config };
+            } catch (e) {
+                console.error('Erro ao carregar dados:', e);
+                state.products = [...DEFAULT_PRODUCTS];
+                showToast('Não foi possível carregar o banco. Tentando modo local.', 'error');
+            }
+        }
+
+        async function saveProducts() {
+            try {
+                await apiPut('/api/products', { products: state.products });
+            } catch (e) {
+                console.error(e);
+                showToast('Aviso: não foi possível salvar produtos (verifique o tamanho das fotos).', 'error');
+            }
+        }
+        async function saveSales() {
+            try { await apiPut('/api/sales', { sales: state.sales }); }
+            catch (e) { console.error(e); showToast('Erro ao salvar vendas', 'error'); }
+        }
+        async function saveCaixa() {
+            try { await apiPut('/api/caixa', { caixa: state.caixa }); }
+            catch (e) { console.error(e); showToast('Erro ao salvar caixa', 'error'); }
+        }
+        async function saveConfig() {
+            try { await apiPut('/api/config', { config: state.config }); }
+            catch (e) { console.error(e); showToast('Erro ao salvar configurações', 'error'); }
+        }
+
+// --- 3. FORMATTING & DATE UTILS ---
+        function formatBRL(val) {
+            return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0);
+        }
+
+        function getTodayISO() {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatDateBR(isoDateStr) {
+            if (!isoDateStr) return '-';
+            // Handles YYYY-MM-DD cleanly without timezone shift
+            if (isoDateStr.length === 10) {
+                const [y, m, d] = isoDateStr.split('-');
+                return `${d}/${m}/${y}`;
+            }
+            const d = new Date(isoDateStr);
+            return d.toLocaleDateString('pt-BR');
+        }
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const styles = {
+                success: 'bg-noir-900 border-emerald-500/50 text-emerald-400',
+                error: 'bg-noir-900 border-rose-500/50 text-rose-400',
+                info: 'bg-noir-900 border-rosebrand-500/50 text-rosebrand-300'
+            };
+            el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-2xl text-xs sm:text-sm font-medium transition-all duration-300 ${styles[type] || styles.success}`;
+            el.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`;
+            container.appendChild(el);
+            lucide.createIcons();
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 3200);
+        }
+
+        // --- 4. NAVIGATION (ADMIN VS STOREFRONT) ---
+        function switchAppMode(mode) {
+            const adminView = document.getElementById('app-admin-mode');
+            const storeView = document.getElementById('app-store-mode');
+            const btnAdmin = document.getElementById('mode-btn-admin');
+            const btnStore = document.getElementById('mode-btn-store');
+
+            if (mode === 'admin') {
+                adminView.classList.remove('hidden');
+                storeView.classList.add('hidden');
+                btnAdmin.className = 'flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-gradient-to-r from-rosebrand-600 to-fuchsia-600 text-white shadow-md';
+                btnStore.className = 'flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+                refreshAdminUI();
+            } else {
+                adminView.classList.add('hidden');
+                storeView.classList.remove('hidden');
+                btnStore.className = 'flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-gradient-to-r from-rosebrand-600 to-fuchsia-600 text-white shadow-md';
+                btnAdmin.className = 'flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+                renderStorefront();
+            }
+            lucide.createIcons();
+        }
+
+        function switchAdminTab(tabId) {
+            document.querySelectorAll('.admin-section').forEach(sec => sec.classList.add('hidden'));
+            const target = document.getElementById(`tab-${tabId}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.className = 'admin-tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all bg-rosebrand-500/15 text-rosebrand-400 border border-rosebrand-500/30';
+                } else {
+                    btn.className = 'admin-tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap text-slate-400 hover:text-white hover:bg-noir-800/60 transition-all';
+                }
+            });
+
+            refreshAdminUI();
+        }
+
+        function refreshAdminUI() {
+            updateKPIs();
+            renderAgendaList();
+            renderAdminSaleProducts();
+            renderAdminSaleCart();
+            renderAdminCatalog();
+            renderCaixaUI();
+            loadConfigForm();
+            lucide.createIcons();
+        }
+
+        // --- 5. FINANCIAL METRICS & KPIS ---
+        function calculateMetrics() {
+            const paidSales = state.sales.filter(s => s.status === 'PAGO');
+            const pendingSales = state.sales.filter(s => s.status === 'PENDENTE');
+
+            const totalPaidSales = paidSales.reduce((acc, s) => acc + s.total, 0);
+            const totalPending = pendingSales.reduce((acc, s) => acc + s.total, 0);
+            const totalAllSales = state.sales.reduce((acc, s) => acc + s.total, 0);
+            const totalDelivery = state.sales.reduce((acc, s) => acc + (s.deliveryFee || 0), 0);
+
+            const suprimentos = state.caixa.movements
+                .filter(m => m.type === 'SUPRIMENTO')
+                .reduce((acc, m) => acc + m.amount, 0);
+
+            const sangrias = state.caixa.movements
+                .filter(m => m.type === 'SANGRIA')
+                .reduce((acc, m) => acc + m.amount, 0);
+
+            const initial = state.caixa.isOpen ? (state.caixa.initialAmount || 0) : 0;
+            const currentCaixaBalance = initial + totalPaidSales + suprimentos - sangrias;
+
+            return {
+                totalPaidSales,
+                totalPending,
+                pendingCount: pendingSales.length,
+                totalAllSales,
+                totalSalesCount: state.sales.length,
+                totalDelivery,
+                suprimentos,
+                sangrias,
+                currentCaixaBalance
+            };
+        }
+
+        function updateKPIs() {
+            const m = calculateMetrics();
+            document.getElementById('kpi-caixa-saldo').textContent = formatBRL(m.currentCaixaBalance);
+            document.getElementById('kpi-caixa-status').textContent = state.caixa.isOpen ? 'Caixa Aberto' : 'Caixa Fechado';
+            
+            document.getElementById('kpi-a-receber').textContent = formatBRL(m.totalPending);
+            document.getElementById('kpi-a-receber-qtd').textContent = `${m.pendingCount} venda(s) a prazo`;
+            document.getElementById('badge-pending-count').textContent = m.pendingCount;
+
+            document.getElementById('kpi-total-vendido').textContent = formatBRL(m.totalAllSales);
+            document.getElementById('kpi-total-vendas-qtd').textContent = `${m.totalSalesCount} venda(s) no total`;
+
+            document.getElementById('kpi-total-entrega').textContent = formatBRL(m.totalDelivery);
+        }
+
+        // --- 6. AGENDA DE RECEBIMENTOS & VENDAS A PRAZO ---
+        function setAgendaFilter(filter) {
+            state.agendaFilter = filter;
+            document.querySelectorAll('.ag-filter-btn').forEach(btn => {
+                if (btn.dataset.agfilter === filter) {
+                    btn.className = 'ag-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-rosebrand-500 text-white shadow';
+                } else {
+                    btn.className = 'ag-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-noir-850 text-slate-300 hover:bg-noir-800';
+                }
+            });
+            renderAgendaList();
+        }
+
+        function renderAgendaList() {
+            const container = document.getElementById('agenda-cards-container');
+            const search = document.getElementById('agenda-search').value.toLowerCase().trim();
+            const today = getTodayISO();
+
+            let filtered = state.sales.filter(sale => {
+                const isOverdue = sale.status === 'PENDENTE' && sale.dueDate < today;
+                const isDueToday = sale.status === 'PENDENTE' && sale.dueDate === today;
+
+                if (state.agendaFilter === 'PENDENTE' && sale.status !== 'PENDENTE') return false;
+                if (state.agendaFilter === 'PAGO' && sale.status !== 'PAGO') return false;
+                if (state.agendaFilter === 'ATRASADO' && !isOverdue) return false;
+                if (state.agendaFilter === 'HOJE' && !isDueToday) return false;
+
+                if (search) {
+                    const itemsText = sale.items.map(i => i.name).join(' ').toLowerCase();
+                    return sale.clientName.toLowerCase().includes(search) || itemsText.includes(search);
+                }
+                return true;
+            });
+
+            // Sort: Pending first ordered by dueDate ascending, then Paid ordered by date descending
+            filtered.sort((a, b) => {
+                if (a.status !== b.status) return a.status === 'PENDENTE' ? -1 : 1;
+                if (a.status === 'PENDENTE') return a.dueDate.localeCompare(b.dueDate);
+                return b.purchaseDate.localeCompare(a.purchaseDate);
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full p-10 rounded-2xl bg-noir-900 border border-noir-800 text-center space-y-2">
+                        <i data-lucide="calendar-check" class="w-10 h-10 text-slate-600 mx-auto"></i>
+                        <p class="text-slate-300 font-medium text-sm">Nenhum registro encontrado nesta visualização.</p>
+                        <p class="text-slate-500 text-xs">As vendas realizadas no painel ou na loja online aparecerão aqui.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = filtered.map(sale => {
+                const isPending = sale.status === 'PENDENTE';
+                const isOverdue = isPending && sale.dueDate < today;
+                const isDueToday = isPending && sale.dueDate === today;
+
+                let statusBadge = '';
+                let cardBorder = 'border-noir-800';
+
+                if (!isPending) {
+                    statusBadge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">PAGO</span>`;
+                } else if (isOverdue) {
+                    cardBorder = 'border-rose-500/50';
+                    statusBadge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40 animate-pulse">ATRASADO</span>`;
+                } else if (isDueToday) {
+                    cardBorder = 'border-amber-400/50';
+                    statusBadge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40">RECEBER HOJE</span>`;
+                } else {
+                    statusBadge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30">A PRAZO</span>`;
+                }
+
+                const itemsSummary = sale.items.map(i => `${i.qty}x ${i.name}`).join(', ');
+
+                return `
+                    <div class="p-5 rounded-2xl bg-noir-900 border ${cardBorder} flex flex-col justify-between gap-4 transition-all hover:bg-noir-850/80">
+                        <div class="space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <h4 class="font-bold text-white text-base">${sale.clientName}</h4>
+                                        ${sale.origin === 'ONLINE' ? `<span class="text-[10px] px-2 py-0.5 rounded bg-rosebrand-500/20 text-rosebrand-300 font-semibold">Pedido Online</span>` : ''}
+                                    </div>
+                                    <p class="text-xs text-slate-400 mt-0.5">${sale.clientPhone || 'Sem telefone cadastrado'}</p>
+                                </div>
+                                ${statusBadge}
+                            </div>
+
+                            <!-- Products & Delivery -->
+                            <div class="p-3 rounded-xl bg-noir-950 border border-noir-800/80 space-y-1.5 text-xs">
+                                <p class="text-slate-200 font-medium">${itemsSummary}</p>
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-slate-400 pt-1 border-t border-noir-800/60">
+                                    <span>Compra: <strong class="text-slate-300">${formatDateBR(sale.purchaseDate)}</strong></span>
+                                    <span>Recebimento: <strong class="${isOverdue ? 'text-rose-400' : isDueToday ? 'text-amber-300' : 'text-white'}">${formatDateBR(sale.dueDate)}</strong></span>
+                                </div>
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-slate-400">
+                                    <span>Pgto: <strong class="text-slate-300">${sale.paymentMethod}</strong></span>
+                                    <span>Entrega: <strong class="text-slate-300">${sale.deliveryFee > 0 ? formatBRL(sale.deliveryFee) : 'Grátis / Retirada'}</strong></span>
+                                </div>
+                                ${sale.address ? `<p class="text-[11px] text-slate-500 truncate"><i data-lucide="map-pin" class="w-3 h-3 inline mr-1"></i>${sale.address}</p>` : ''}
+                            </div>
+                        </div>
+
+                        <!-- Bottom Total & Actions -->
+                        <div class="flex items-center justify-between pt-2 border-t border-noir-800">
+                            <div>
+                                <span class="text-[11px] text-slate-400 block">Valor Total</span>
+                                <span class="text-lg font-bold ${isPending ? 'text-amber-300' : 'text-emerald-400'}">${formatBRL(sale.total)}</span>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                ${isPending ? `
+                                    <button onclick="sendWhatsAppReminder('${sale.id}')" title="Enviar lembrete no WhatsApp"
+                                        class="p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 transition-colors">
+                                        <i data-lucide="message-circle" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="openSettleModal('${sale.id}')"
+                                        class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-noir-950 font-bold text-xs flex items-center gap-1.5 transition-colors">
+                                        <i data-lucide="check-circle-2" class="w-4 h-4"></i> Dar Baixa
+                                    </button>
+                                ` : `
+                                    <span class="text-xs text-slate-500">Pago em ${formatDateBR(sale.paidDate || sale.dueDate)}</span>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function openSettleModal(saleId) {
+            const sale = state.sales.find(s => s.id === saleId);
+            if (!sale) return;
+
+            document.getElementById('settle-sale-id').value = sale.id;
+            document.getElementById('settle-client-name').textContent = sale.clientName;
+            document.getElementById('settle-amount').textContent = formatBRL(sale.total);
+            document.getElementById('settle-date').value = getTodayISO();
+
+            const modal = document.getElementById('settle-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSettleModal() {
+            const modal = document.getElementById('settle-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmSettlePayment(e) {
+            e.preventDefault();
+            const saleId = document.getElementById('settle-sale-id').value;
+            const paidDate = document.getElementById('settle-date').value;
+            const method = document.getElementById('settle-method').value;
+
+            const sale = state.sales.find(s => s.id === saleId);
+            if (!sale) return;
+
+            sale.status = 'PAGO';
+            sale.paidDate = paidDate;
+            sale.paymentMethod = method;
+
+            saveSales();
+            closeSettleModal();
+            showToast(`Pagamento de ${sale.clientName} recebido e lançado no caixa!`);
+            refreshAdminUI();
+        }
+
+        function sendWhatsAppReminder(saleId) {
+            const sale = state.sales.find(s => s.id === saleId);
+            if (!sale) return;
+
+            const itemsList = sale.items.map(i => `${i.qty}x ${i.name}`).join(', ');
+            const msg = `Olá *${sale.clientName}*! Tudo bem? ✨\nPassando para lembrar com carinho do seu pedido na *${state.config.storeName}* (${itemsList}) no valor de *${formatBRL(sale.total)}*, com vencimento combinado para *${formatDateBR(sale.dueDate)}*.\nQualquer dúvida estou à disposição! 💖`;
+            
+            const cleanPhone = (sale.clientPhone || '').replace(/\D/g, '');
+            const url = cleanPhone 
+                ? `https://wa.me/${cleanPhone.startsWith('55') ? cleanPhone : '55' + cleanPhone}?text=${encodeURIComponent(msg)}`
+                : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+            
+            window.open(url, '_blank');
+        }
+
+        // --- 7. NOVA VENDA MANUAL (ADMIN) ---
+        function initAdminSaleFormDates() {
+            const today = getTodayISO();
+            document.getElementById('sale-date').value = today;
+            document.getElementById('sale-due-date').value = today;
+            document.getElementById('sale-delivery-fee').value = state.config.defaultDeliveryFee.toFixed(2);
+        }
+
+        function renderAdminSaleProducts() {
+            const grid = document.getElementById('admin-sale-products-grid');
+            grid.innerHTML = state.products.map(p => {
+                const out = p.stock <= 0;
+                return `
+                    <div onclick="${out ? '' : `addToAdminSaleCart('${p.id}')`}"
+                        class="p-3 rounded-xl bg-noir-950 border border-noir-800 flex items-center justify-between gap-3 transition-all ${
+                            out ? 'opacity-40 cursor-not-allowed' : 'hover:border-rosebrand-500/50 cursor-pointer active:scale-[0.98]'
+                        }">
+                        <div class="flex items-center gap-3 min-w-0">
+                            ${renderProductThumb(p, 'w-11 h-11 rounded-lg')}
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-white truncate">${p.name}</p>
+                                <p class="text-xs text-slate-400">${p.volume} • Estoque: ${p.stock}</p>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <p class="text-sm font-bold text-rosebrand-400">${formatBRL(p.price)}</p>
+                            <span class="text-[10px] text-emerald-400 font-medium">${out ? 'Esgotado' : '+ Adicionar'}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function addToAdminSaleCart(productId) {
+            const prod = state.products.find(p => p.id === productId);
+            if (!prod || prod.stock <= 0) return;
+
+            const existing = state.adminSaleCart.find(i => i.productId === productId);
+            if (existing) {
+                if (existing.qty >= prod.stock) {
+                    showToast('Estoque máximo atingido para este item.', 'error');
+                    return;
+                }
+                existing.qty++;
+            } else {
+                state.adminSaleCart.push({
+                    productId: prod.id,
+                    name: prod.name,
+                    price: prod.price,
+                    qty: 1
+                });
+            }
+            renderAdminSaleCart();
+        }
+
+        function updateAdminCartQty(productId, delta) {
+            const idx = state.adminSaleCart.findIndex(i => i.productId === productId);
+            if (idx === -1) return;
+            const prod = state.products.find(p => p.id === productId);
+            const next = state.adminSaleCart[idx].qty + delta;
+
+            if (next <= 0) {
+                state.adminSaleCart.splice(idx, 1);
+            } else if (prod && next > prod.stock) {
+                showToast('Quantidade maior que o estoque.', 'error');
+                return;
+            } else {
+                state.adminSaleCart[idx].qty = next;
+            }
+            renderAdminSaleCart();
+        }
+
+        function renderAdminSaleCart() {
+            const container = document.getElementById('admin-sale-cart');
+            if (state.adminSaleCart.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">Nenhum Body Splash selecionado.</p>`;
+            } else {
+                container.innerHTML = state.adminSaleCart.map(item => `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-noir-950 border border-noir-800 text-xs">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-semibold text-white truncate">${item.name}</p>
+                            <p class="text-slate-400">${formatBRL(item.price)} un.</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="updateAdminCartQty('${item.productId}', -1)" class="w-6 h-6 rounded bg-noir-800 text-white">-</button>
+                            <span class="w-5 text-center font-bold">${item.qty}</span>
+                            <button type="button" onclick="updateAdminCartQty('${item.productId}', 1)" class="w-6 h-6 rounded bg-noir-800 text-white">+</button>
+                        </div>
+                        <span class="font-bold text-rosebrand-400 min-w-[64px] text-right">${formatBRL(item.price * item.qty)}</span>
+                    </div>
+                `).join('');
+            }
+            updateAdminSaleTotals();
+        }
+
+        function setAdminDeliveryFee(val) {
+            document.getElementById('sale-delivery-fee').value = val.toFixed(2);
+            updateAdminSaleTotals();
+        }
+
+        function applyDefaultDeliveryFee() {
+            setAdminDeliveryFee(state.config.defaultDeliveryFee || 0);
+        }
+
+        function updateAdminSaleTotals() {
+            const sub = state.adminSaleCart.reduce((acc, i) => acc + (i.price * i.qty), 0);
+            const fee = parseFloat(document.getElementById('sale-delivery-fee').value) || 0;
+            const total = sub + fee;
+
+            document.getElementById('admin-sale-subtotal').textContent = formatBRL(sub);
+            document.getElementById('admin-sale-delivery-display').textContent = formatBRL(fee);
+            document.getElementById('admin-sale-total').textContent = formatBRL(total);
+        }
+
+        function onAdminPaymentMethodChange() {
+            const method = document.getElementById('sale-payment-method').value;
+            const radios = document.getElementsByName('sale-status');
+            if (method === 'A Prazo / Fiado') {
+                radios.forEach(r => { if (r.value === 'PENDENTE') r.checked = true; });
+            } else {
+                radios.forEach(r => { if (r.value === 'PAGO') r.checked = true; });
+            }
+        }
+
+        function handleAdminCreateSale(e) {
+            e.preventDefault();
+            if (state.adminSaleCart.length === 0) {
+                showToast('Selecione pelo menos 1 Body Splash para registrar a venda.', 'error');
+                return;
+            }
+
+            const clientName = document.getElementById('sale-client-name').value.trim();
+            const clientPhone = document.getElementById('sale-client-phone').value.trim();
+            const purchaseDate = document.getElementById('sale-date').value;
+            const dueDate = document.getElementById('sale-due-date').value;
+            const address = document.getElementById('sale-address').value.trim();
+            const deliveryFee = parseFloat(document.getElementById('sale-delivery-fee').value) || 0;
+            const paymentMethod = document.getElementById('sale-payment-method').value;
+            const status = document.querySelector('input[name="sale-status"]:checked').value;
+
+            const subtotal = state.adminSaleCart.reduce((acc, i) => acc + (i.price * i.qty), 0);
+            const total = subtotal + deliveryFee;
+
+            // Deduct stock
+            state.adminSaleCart.forEach(item => {
+                const p = state.products.find(prod => prod.id === item.productId);
+                if (p) p.stock = Math.max(0, p.stock - item.qty);
+            });
+
+            const newSale = {
+                id: 'VND-' + Date.now().toString().slice(-6),
+                clientName,
+                clientPhone,
+                purchaseDate,
+                dueDate,
+                paidDate: status === 'PAGO' ? purchaseDate : null,
+                address,
+                items: JSON.parse(JSON.stringify(state.adminSaleCart)),
+                subtotal,
+                deliveryFee,
+                total,
+                paymentMethod,
+                status,
+                origin: 'LOJA'
+            };
+
+            state.sales.unshift(newSale);
+            saveProducts();
+            saveSales();
+
+            // Reset form
+            document.getElementById('admin-sale-form').reset();
+            state.adminSaleCart = [];
+            initAdminSaleFormDates();
+
+            showToast(status === 'PAGO' ? 'Venda registrada e lançada no caixa!' : 'Venda a prazo agendada com sucesso!');
+            switchAdminTab('agenda');
+        }
+
+        // --- 8. CATÁLOGO & UPLOAD DE FOTOS ---
+        function renderProductThumb(prod, sizeClasses = 'w-12 h-12 rounded-xl') {
+            if (prod.image) {
+                return `<img src="${prod.image}" alt="${prod.name}" class="${sizeClasses} object-cover border border-noir-800 shrink-0">`;
+            }
+            return `
+                <div class="${sizeClasses} bg-gradient-to-br ${prod.gradient || 'from-rosebrand-500/30 to-amber-400/20'} border border-noir-800 flex items-center justify-center shrink-0">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-rosebrand-300"></i>
+                </div>
+            `;
+        }
+
+        function renderAdminCatalog() {
+            const grid = document.getElementById('admin-catalog-grid');
+            grid.innerHTML = state.products.map(prod => `
+                <div class="rounded-2xl bg-noir-900 border border-noir-800 overflow-hidden flex flex-col justify-between group">
+                    <div>
+                        <div class="relative h-48 bg-noir-950 overflow-hidden">
+                            ${prod.image 
+                                ? `<img src="${prod.image}" alt="${prod.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">`
+                                : `<div class="w-full h-full bg-gradient-to-br ${prod.gradient || 'from-rosebrand-500/30 via-fuchsia-600/20 to-noir-950'} flex flex-col items-center justify-center p-4 text-center">
+                                        <i data-lucide="spray-can" class="w-10 h-10 text-rosebrand-300/80 mb-2"></i>
+                                        <span class="text-[11px] text-slate-400">Sem foto enviada</span>
+                                   </div>`
+                            }
+                            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-bold backdrop-blur-md ${
+                                prod.stock > 0 ? 'bg-noir-950/80 text-emerald-400 border border-emerald-500/30' : 'bg-rose-950/90 text-rose-400 border border-rose-500/40'
+                            }">
+                                ${prod.stock > 0 ? `${prod.stock} em estoque` : 'Esgotado'}
+                            </span>
+                        </div>
+
+                        <div class="p-4 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <h4 class="font-bold text-white text-base truncate">${prod.name}</h4>
+                                <span class="text-xs text-amber-300 font-medium shrink-0">${prod.volume}</span>
+                            </div>
+                            <p class="text-xs text-slate-400 line-clamp-2 min-h-[32px]">${prod.notes || 'Fragrância exclusiva'}</p>
+                        </div>
+                    </div>
+
+                    <div class="p-4 pt-3 border-t border-noir-800 flex items-center justify-between">
+                        <span class="text-lg font-bold text-rosebrand-400">${formatBRL(prod.price)}</span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="openProductModal('${prod.id}')" class="p-2 rounded-xl bg-noir-850 hover:bg-noir-800 text-slate-200 transition-colors" title="Editar / Trocar Foto">
+                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteProduct('${prod.id}')" class="p-2 rounded-xl bg-noir-850 hover:bg-rose-500/20 text-rose-400 transition-colors" title="Excluir">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function openProductModal(prodId = null) {
+            const modal = document.getElementById('product-modal');
+            const form = document.getElementById('product-form');
+            form.reset();
+
+            if (prodId) {
+                const p = state.products.find(item => item.id === prodId);
+                if (!p) return;
+                document.getElementById('product-modal-title').textContent = 'Editar Body Splash';
+                document.getElementById('prod-id').value = p.id;
+                document.getElementById('prod-name').value = p.name;
+                document.getElementById('prod-volume').value = p.volume;
+                document.getElementById('prod-notes').value = p.notes || '';
+                document.getElementById('prod-price').value = p.price;
+                document.getElementById('prod-stock').value = p.stock;
+                document.getElementById('prod-image-base64').value = p.image || '';
+                updatePhotoPreview(p.image || '');
+            } else {
+                document.getElementById('product-modal-title').textContent = 'Novo Body Splash';
+                document.getElementById('prod-id').value = '';
+                document.getElementById('prod-image-base64').value = '';
+                updatePhotoPreview('');
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeProductModal() {
+            const modal = document.getElementById('product-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleProductImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // Compress image via canvas so payloads stay small
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 600;
+                    const scale = Math.min(1, MAX_WIDTH / img.width);
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const compressedBase64 = canvas.toDataURL('image/jpeg', 0.8);
+
+                    document.getElementById('prod-image-base64').value = compressedBase64;
+                    updatePhotoPreview(compressedBase64);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearProductImage() {
+            document.getElementById('prod-image-base64').value = '';
+            document.getElementById('prod-photo-input').value = '';
+            updatePhotoPreview('');
+        }
+
+        function updatePhotoPreview(base64) {
+            const preview = document.getElementById('prod-photo-preview');
+            if (base64) {
+                preview.innerHTML = `<img src="${base64}" class="w-full h-full object-cover">`;
+            } else {
+                preview.innerHTML = `<i data-lucide="image" class="w-7 h-7 text-rosebrand-400"></i>`;
+                lucide.createIcons();
+            }
+        }
+
+        function saveProduct(e) {
+            e.preventDefault();
+            const id = document.getElementById('prod-id').value;
+            const name = document.getElementById('prod-name').value.trim();
+            const volume = document.getElementById('prod-volume').value.trim() || '200ml';
+            const notes = document.getElementById('prod-notes').value.trim();
+            const price = parseFloat(document.getElementById('prod-price').value) || 0;
+            const stock = parseInt(document.getElementById('prod-stock').value, 10) || 0;
+            const image = document.getElementById('prod-image-base64').value;
+
+            if (id) {
+                const idx = state.products.findIndex(p => p.id === id);
+                if (idx !== -1) {
+                    state.products[idx] = { ...state.products[idx], name, volume, notes, price, stock, image };
+                    showToast('Body Splash atualizado!');
+                }
+            } else {
+                state.products.push({
+                    id: 'bs_' + Date.now(),
+                    name,
+                    volume,
+                    notes,
+                    price,
+                    stock,
+                    image,
+                    gradient: 'from-rosebrand-500/30 via-fuchsia-500/20 to-noir-900'
+                });
+                showToast('Body Splash cadastrado no catálogo!');
+            }
+
+            saveProducts();
+            closeProductModal();
+            refreshAdminUI();
+        }
+
+        function deleteProduct(id) {
+            state.products = state.products.filter(p => p.id !== id);
+            saveProducts();
+            showToast('Produto removido do catálogo.');
+            refreshAdminUI();
+        }
+
+        // --- 9. CONTROLE DE CAIXA ---
+        function renderCaixaUI() {
+            const badge = document.getElementById('caixa-status-badge');
+            const activeDetails = document.getElementById('caixa-active-details');
+            const formOpen = document.getElementById('form-open-caixa');
+            const closeWrapper = document.getElementById('caixa-close-wrapper');
+            const m = calculateMetrics();
+
+            if (state.caixa.isOpen) {
+                badge.textContent = 'ABERTO';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                activeDetails.classList.remove('hidden');
+                formOpen.classList.add('hidden');
+                closeWrapper.classList.remove('hidden');
+
+                document.getElementById('caixa-opened-at').textContent = formatDateBR(state.caixa.openedAt);
+                document.getElementById('caixa-initial-val').textContent = formatBRL(state.caixa.initialAmount);
+                document.getElementById('caixa-paid-sales').textContent = formatBRL(m.totalPaidSales);
+                document.getElementById('caixa-suprimentos-val').textContent = formatBRL(m.suprimentos);
+                document.getElementById('caixa-sangrias-val').textContent = formatBRL(m.sangrias);
+                document.getElementById('caixa-current-total').textContent = formatBRL(m.currentCaixaBalance);
+            } else {
+                badge.textContent = 'FECHADO';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30';
+                activeDetails.classList.add('hidden');
+                formOpen.classList.remove('hidden');
+                closeWrapper.classList.add('hidden');
+            }
+
+            // Build Unified Cash Ledger (Paid sales + Sangrias + Suprimentos)
+            const ledger = [];
+            state.sales.filter(s => s.status === 'PAGO').forEach(s => {
+                ledger.push({
+                    date: s.paidDate || s.purchaseDate,
+                    type: 'VENDA PAGA',
+                    desc: `${s.clientName} (${s.items.map(i => i.name).join(', ')})`,
+                    method: s.paymentMethod,
+                    amount: s.total,
+                    isPositive: true
+                });
+            });
+
+            state.caixa.movements.forEach(mov => {
+                ledger.push({
+                    date: mov.date,
+                    type: mov.type,
+                    desc: mov.reason,
+                    method: 'Dinheiro',
+                    amount: mov.amount,
+                    isPositive: mov.type === 'SUPRIMENTO'
+                });
+            });
+
+            ledger.sort((a, b) => b.date.localeCompare(a.date));
+
+            const tbody = document.getElementById('caixa-ledger-table');
+            if (ledger.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-500 text-xs">Nenhuma entrada ou saída registrada no caixa ainda.</td></tr>`;
+            } else {
+                tbody.innerHTML = ledger.map(row => `
+                    <tr class="hover:bg-noir-850/50">
+                        <td class="py-3 text-slate-400">${formatDateBR(row.date)}</td>
+                        <td class="py-3">
+                            <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${
+                                row.type === 'SANGRIA' ? 'bg-rose-500/15 text-rose-400' : 'bg-emerald-500/15 text-emerald-400'
+                            }">${row.type}</span>
+                        </td>
+                        <td class="py-3 text-slate-200">${row.desc}</td>
+                        <td class="py-3 text-slate-400">${row.method}</td>
+                        <td class="py-3 text-right font-bold ${row.isPositive ? 'text-emerald-400' : 'text-rose-400'}">
+                            ${row.isPositive ? '+' : '-'} ${formatBRL(row.amount)}
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        function handleOpenCaixa(e) {
+            e.preventDefault();
+            const val = parseFloat(document.getElementById('open-caixa-amount').value) || 0;
+            state.caixa.isOpen = true;
+            state.caixa.openedAt = getTodayISO();
+            state.caixa.initialAmount = val;
+            saveCaixa();
+            showToast('Caixa aberto com sucesso!');
+            refreshAdminUI();
+        }
+
+        function handleCloseCaixa() {
+            state.caixa.isOpen = false;
+            saveCaixa();
+            showToast('Caixa fechado!');
+            refreshAdminUI();
+        }
+
+        function handleCaixaMovement(e, type) {
+            e.preventDefault();
+            const isSangria = type === 'SANGRIA';
+            const amountEl = document.getElementById(isSangria ? 'sangria-amount' : 'suprimento-amount');
+            const reasonEl = document.getElementById(isSangria ? 'sangria-reason' : 'suprimento-reason');
+
+            const amount = parseFloat(amountEl.value);
+            const reason = reasonEl.value.trim();
+
+            if (!amount || amount <= 0) return;
+
+            state.caixa.movements.unshift({
+                id: 'MOV-' + Date.now(),
+                type,
+                amount,
+                reason,
+                date: getTodayISO()
+            });
+
+            saveCaixa();
+            amountEl.value = '';
+            reasonEl.value = '';
+            showToast(isSangria ? 'Sangria registrada!' : 'Suprimento adicionado ao caixa!');
+            refreshAdminUI();
+        }
+
+        // --- 10. CONFIGURAÇÕES DA LOJA ---
+        function loadConfigForm() {
+            document.getElementById('cfg-store-name').value = state.config.storeName;
+            document.getElementById('cfg-store-whatsapp').value = state.config.whatsapp;
+            document.getElementById('cfg-delivery-fee').value = state.config.defaultDeliveryFee;
+        }
+
+        function saveStoreSettings(e) {
+            e.preventDefault();
+            state.config.storeName = document.getElementById('cfg-store-name').value.trim() || 'Ressoar Body Splash';
+            state.config.whatsapp = document.getElementById('cfg-store-whatsapp').value.replace(/\D/g, '');
+            state.config.defaultDeliveryFee = parseFloat(document.getElementById('cfg-delivery-fee').value) || 0;
+            saveConfig();
+            showToast('Configurações salvas!');
+            refreshAdminUI();
+        }
+
+        // --- 11. LOJA ONLINE (VISÃO DO CLIENTE) ---
+        function renderStorefront() {
+            const fee = state.config.defaultDeliveryFee || 0;
+            document.getElementById('store-delivery-info-pill').innerHTML = `
+                <i data-lucide="truck" class="w-3.5 h-3.5"></i> Taxa de entrega: ${fee > 0 ? formatBRL(fee) : 'Grátis'}
+            `;
+
+            const grid = document.getElementById('storefront-products-grid');
+            grid.innerHTML = state.products.map(prod => {
+                const available = prod.stock > 0;
+                return `
+                    <div class="rounded-2xl bg-noir-900 border border-noir-800 overflow-hidden flex flex-col justify-between shadow-lg hover:border-rosebrand-500/40 transition-all">
+                        <div>
+                            <div class="relative h-56 bg-noir-950 overflow-hidden">
+                                ${prod.image 
+                                    ? `<img src="${prod.image}" alt="${prod.name}" class="w-full h-full object-cover">`
+                                    : `<div class="w-full h-full bg-gradient-to-br ${prod.gradient || 'from-rosebrand-500/30 via-fuchsia-600/20 to-noir-950'} flex flex-col items-center justify-center p-6 text-center">
+                                            <i data-lucide="sparkles" class="w-12 h-12 text-amber-300/80 mb-2"></i>
+                                            <span class="font-serif italic text-rosebrand-200 text-sm">${prod.name}</span>
+                                       </div>`
+                                }
+                                <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-noir-950/80 text-amber-300 border border-amber-400/20 backdrop-blur-md">
+                                    ${prod.volume}
+                                </span>
+                                ${!available ? `
+                                    <div class="absolute inset-0 bg-noir-950/75 flex items-center justify-center">
+                                        <span class="px-3 py-1.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 font-bold text-xs uppercase tracking-wider">Esgotado</span>
+                                    </div>
+                                ` : ''}
+                            </div>
+
+                            <div class="p-4 space-y-1.5">
+                                <h4 class="font-serif font-bold text-white text-lg">${prod.name}</h4>
+                                <p class="text-xs text-slate-400 line-clamp-2 min-h-[32px]">${prod.notes || 'Fragrância envolvente e refrescante.'}</p>
+                            </div>
+                        </div>
+
+                        <div class="p-4 pt-3 border-t border-noir-800 flex items-center justify-between gap-2">
+                            <div>
+                                <span class="text-[11px] text-slate-500 block">Por apenas</span>
+                                <span class="text-xl font-bold text-rosebrand-400">${formatBRL(prod.price)}</span>
+                            </div>
+                            <button onclick="addToStoreBag('${prod.id}')" ${!available ? 'disabled' : ''}
+                                class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-rosebrand-500 to-fuchsia-600 hover:opacity-95 disabled:opacity-30 text-white font-semibold text-xs flex items-center gap-1.5 shadow-md transition-transform active:scale-95">
+                                <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                                <span>Adicionar</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            updateStoreBagBadges();
+            lucide.createIcons();
+        }
+
+        function addToStoreBag(productId) {
+            const prod = state.products.find(p => p.id === productId);
+            if (!prod || prod.stock <= 0) return;
+
+            const existing = state.storeBag.find(i => i.productId === productId);
+            if (existing) {
+                if (existing.qty >= prod.stock) {
+                    showToast('Quantidade máxima disponível atingida.', 'error');
+                    return;
+                }
+                existing.qty++;
+            } else {
+                state.storeBag.push({
+                    productId: prod.id,
+                    name: prod.name,
+                    price: prod.price,
+                    qty: 1
+                });
+            }
+
+            updateStoreBagBadges();
+            showToast(`${prod.name} adicionado à sacola!`, 'info');
+        }
+
+        function updateStoreBagQty(productId, delta) {
+            const idx = state.storeBag.findIndex(i => i.productId === productId);
+            if (idx === -1) return;
+            const prod = state.products.find(p => p.id === productId);
+            const next = state.storeBag[idx].qty + delta;
+
+            if (next <= 0) {
+                state.storeBag.splice(idx, 1);
+            } else if (prod && next > prod.stock) {
+                showToast('Estoque insuficiente.', 'error');
+                return;
+            } else {
+                state.storeBag[idx].qty = next;
+            }
+
+            updateStoreBagBadges();
+            renderStoreCheckoutBag();
+        }
+
+        function updateStoreBagBadges() {
+            const count = state.storeBag.reduce((acc, i) => acc + i.qty, 0);
+            const total = state.storeBag.reduce((acc, i) => acc + (i.price * i.qty), 0);
+
+            const navBadge = document.getElementById('store-bag-badge');
+            if (count > 0) {
+                navBadge.textContent = count;
+                navBadge.classList.remove('hidden');
+            } else {
+                navBadge.classList.add('hidden');
+            }
+
+            document.getElementById('hero-bag-count').textContent = count;
+            document.getElementById('hero-bag-total').textContent = formatBRL(total);
+        }
+
+        function openStoreCheckoutDrawer() {
+            if (state.storeBag.length === 0) {
+                showToast('Sua sacola está vazia. Escolha um Body Splash primeiro!', 'info');
+                return;
+            }
+
+            document.getElementById('checkout-fee-label').textContent = formatBRL(state.config.defaultDeliveryFee || 0);
+            document.getElementById('cust-due-date').value = getTodayISO();
+            renderStoreCheckoutBag();
+
+            const modal = document.getElementById('store-checkout-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeStoreCheckoutDrawer() {
+            const modal = document.getElementById('store-checkout-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderStoreCheckoutBag() {
+            const container = document.getElementById('store-bag-items');
+            if (state.storeBag.length === 0) {
+                closeStoreCheckoutDrawer();
+                return;
+            }
+
+            container.innerHTML = state.storeBag.map(item => `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-noir-950 border border-noir-800 text-xs">
+                    <div class="min-w-0 flex-1">
+                        <p class="font-semibold text-white truncate">${item.name}</p>
+                        <p class="text-slate-400">${formatBRL(item.price)} cada</p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="updateStoreBagQty('${item.productId}', -1)" class="w-6 h-6 rounded bg-noir-800 text-white">-</button>
+                        <span class="w-5 text-center font-bold">${item.qty}</span>
+                        <button type="button" onclick="updateStoreBagQty('${item.productId}', 1)" class="w-6 h-6 rounded bg-noir-800 text-white">+</button>
+                    </div>
+                    <span class="font-bold text-rosebrand-400 min-w-[64px] text-right">${formatBRL(item.price * item.qty)}</span>
+                </div>
+            `).join('');
+
+            updateStoreCheckoutTotals();
+        }
+
+        function toggleCustDueDateField() {
+            const pay = document.getElementById('cust-payment').value;
+            const wrapper = document.getElementById('cust-due-date-wrapper');
+            const input = document.getElementById('cust-due-date');
+
+            if (pay === 'A Prazo / Fiado') {
+                wrapper.classList.remove('hidden');
+                input.required = true;
+            } else {
+                wrapper.classList.add('hidden');
+                input.required = false;
+            }
+        }
+
+        function updateStoreCheckoutTotals() {
+            const sub = state.storeBag.reduce((acc, i) => acc + (i.price * i.qty), 0);
+            const deliveryType = document.querySelector('input[name="cust-delivery-type"]:checked').value;
+            const addressWrapper = document.getElementById('cust-address-wrapper');
+            const addressInput = document.getElementById('cust-address');
+
+            let fee = 0;
+            if (deliveryType === 'ENTREGA') {
+                fee = state.config.defaultDeliveryFee || 0;
+                addressWrapper.classList.remove('hidden');
+                addressInput.required = true;
+            } else {
+                fee = 0;
+                addressWrapper.classList.add('hidden');
+                addressInput.required = false;
+            }
+
+            document.getElementById('store-checkout-sub').textContent = formatBRL(sub);
+            document.getElementById('store-checkout-fee').textContent = formatBRL(fee);
+            document.getElementById('store-checkout-total').textContent = formatBRL(sub + fee);
+        }
+
+        function submitOnlineOrder(e) {
+            e.preventDefault();
+            if (state.storeBag.length === 0) return;
+
+            const clientName = document.getElementById('cust-name').value.trim();
+            const clientPhone = document.getElementById('cust-phone').value.trim();
+            const deliveryType = document.querySelector('input[name="cust-delivery-type"]:checked').value;
+            const address = deliveryType === 'ENTREGA' ? document.getElementById('cust-address').value.trim() : 'Retirada no local';
+            const paymentMethod = document.getElementById('cust-payment').value;
+            const today = getTodayISO();
+            const dueDate = paymentMethod === 'A Prazo / Fiado' 
+                ? (document.getElementById('cust-due-date').value || today) 
+                : today;
+
+            const subtotal = state.storeBag.reduce((acc, i) => acc + (i.price * i.qty), 0);
+            const deliveryFee = deliveryType === 'ENTREGA' ? (state.config.defaultDeliveryFee || 0) : 0;
+            const total = subtotal + deliveryFee;
+
+            // Deduct stock
+            state.storeBag.forEach(item => {
+                const p = state.products.find(prod => prod.id === item.productId);
+                if (p) p.stock = Math.max(0, p.stock - item.qty);
+            });
+
+            // Save order into system (Online orders start as PENDENTE until confirmed/paid on delivery or pix)
+            const orderRecord = {
+                id: 'ONL-' + Date.now().toString().slice(-6),
+                clientName,
+                clientPhone,
+                purchaseDate: today,
+                dueDate,
+                paidDate: null,
+                address,
+                items: JSON.parse(JSON.stringify(state.storeBag)),
+                subtotal,
+                deliveryFee,
+                total,
+                paymentMethod,
+                status: 'PENDENTE',
+                origin: 'ONLINE'
+            };
+
+            state.sales.unshift(orderRecord);
+            saveProducts();
+            saveSales();
+
+            // Build WhatsApp Message for Store Owner
+            const itemsText = state.storeBag.map(i => `• ${i.qty}x ${i.name} (${formatBRL(i.price * i.qty)})`).join('\n');
+            const waText = `✨ *NOVO PEDIDO - ${state.config.storeName.toUpperCase()}* ✨\n\n` +
+                `*Cliente:* ${clientName}\n` +
+                `*WhatsApp:* ${clientPhone}\n` +
+                `*Recebimento:* ${deliveryType === 'ENTREGA' ? 'Entrega' : 'Retirada'}\n` +
+                `*Endereço:* ${address}\n\n` +
+                `*Itens Escolhidos:*\n${itemsText}\n\n` +
+                `*Subtotal:* ${formatBRL(subtotal)}\n` +
+                `*Taxa de Entrega:* ${formatBRL(deliveryFee)}\n` +
+                `*TOTAL:* *${formatBRL(total)}*\n` +
+                `*Pagamento:* ${paymentMethod}${paymentMethod === 'A Prazo / Fiado' ? ` (Combinado p/ ${formatDateBR(dueDate)})` : ''}`;
+
+            // Clear bag and close modal
+            state.storeBag = [];
+            document.getElementById('store-checkout-form').reset();
+            closeStoreCheckoutDrawer();
+            renderStorefront();
+
+            showToast('Pedido registrado no sistema! Abrindo WhatsApp...');
+
+            const storePhone = (state.config.whatsapp || '').replace(/\D/g, '');
+            const waUrl = storePhone 
+                ? `https://wa.me/${storePhone}?text=${encodeURIComponent(waText)}`
+                : `https://wa.me/?text=${encodeURIComponent(waText)}`;
+            
+            window.open(waUrl, '_blank');
+        }
+
+        // --- 12. INITIALIZATION ---
+        window.addEventListener('DOMContentLoaded', async () => {
+            await loadAllData();
+            initAdminSaleFormDates();
+            refreshAdminUI();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
