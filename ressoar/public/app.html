@@ -79,8 +79,7 @@
                     <button type="submit" class="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-rosebrand-500 to-fuchsia-600 text-white text-sm font-bold">Entrar</button>
                 </div>
             </form>
-            <p class="text-[11px] text-slate-500">Padrão inicial: <span class="text-slate-300 font-mono">ressoar</span> — altere em Configurações.</p>
-        </div>
+</div>
     </div>
 
     <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -1101,7 +1100,9 @@
                 });
                 if (!res.ok) {
                     const data = await res.json().catch(() => ({}));
-                    errEl.textContent = data.error || 'Senha incorreta';
+                    errEl.textContent = data.error || (res.status === 503
+                        ? 'Defina ADMIN_PASSCODE nas Secrets do Cursor.'
+                        : 'Senha incorreta');
                     errEl.classList.remove('hidden');
                     return;
                 }
@@ -1949,15 +1950,8 @@
             state.config.storeName = document.getElementById('cfg-store-name').value.trim() || 'Ressoar Body Splash';
             state.config.whatsapp = document.getElementById('cfg-store-whatsapp').value.replace(/\D/g, '');
             state.config.defaultDeliveryFee = parseFloat(document.getElementById('cfg-delivery-fee').value) || 0;
-            const currentPasscode = document.getElementById('cfg-current-passcode').value;
-            const newPasscode = document.getElementById('cfg-new-passcode').value;
             try {
-                await saveConfig({
-                    currentPasscode: newPasscode ? currentPasscode : undefined,
-                    newPasscode: newPasscode || undefined,
-                });
-                document.getElementById('cfg-current-passcode').value = '';
-                document.getElementById('cfg-new-passcode').value = '';
+                await saveConfig();
                 showToast('Configurações salvas!');
                 refreshAdminUI();
             } catch (err) {

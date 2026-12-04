@@ -6,13 +6,13 @@ Painel da loja + loja online (pt-BR) com dados duráveis em Postgres (PGlite no 
 
 ```bash
 cd ressoar
-env -u DATABASE_URL npm run dev
+ADMIN_PASSCODE='sua-senha-segura' env -u DATABASE_URL npm run dev
 ```
 
 Abra `http://localhost:3456`. No topo:
 
 - **Loja Online** — catálogo, sacola e checkout (WhatsApp) — público
-- **Painel da Loja** — agenda, vendas, catálogo, caixa, configurações — exige senha (padrão inicial: `ressoar`; troque em Configurações)
+- **Painel da Loja** — agenda, vendas, catálogo, caixa, configurações — exige a senha definida em `ADMIN_PASSCODE`
 
 APIs sensíveis (`/api/state`, products/sales/caixa/config) exigem cookie de sessão do painel. Catálogo, config pública e `POST /api/orders` ficam abertos para a loja online.
 
@@ -25,4 +25,5 @@ APIs sensíveis (`/api/state`, products/sales/caixa/config) exigem cookie de ses
 
 ## Publish
 
-Pasta publicada: `ressoar` (`cursor-app.json` declara Postgres).
+Pasta publicada: `ressoar` (`cursor-app.json` declara Postgres).  
+Configure o segredo `ADMIN_PASSCODE` nas Secrets do app no Cursor.
